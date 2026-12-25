@@ -39,9 +39,11 @@ class QrScannerActivity : AppCompatActivity() {
             if (isTorchOn) {
                 barcodeView.setTorchOn()
                 btnTorch.setImageResource(R.drawable.ic_flash_off)
+                btnTorch.contentDescription = getString(R.string.torch_on)
             } else {
                 barcodeView.setTorchOff()
                 btnTorch.setImageResource(R.drawable.ic_flash_on)
+                btnTorch.contentDescription = getString(R.string.torch_off)
             }
         }
 

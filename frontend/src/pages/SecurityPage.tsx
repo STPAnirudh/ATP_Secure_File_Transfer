@@ -1,29 +1,32 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Shield,
   Key,
   Lock,
   FileCheck2,
   AlertOctagon,
   RefreshCw,
-  Cpu,
   CheckCircle2,
   Info,
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { api } from '../services/api';
 import { SecurityStatus } from '../types';
+import { useDevice } from '../context/DeviceContext';
+import { ErrorState, LoadingState, Notice, TrustedNetworkNote } from '../components/StateViews';
 
 export const SecurityPage: React.FC = () => {
+  const { isHostAdmin } = useDevice();
   const [security, setSecurity] = useState<SecurityStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const loadSecurity = async () => {
     try {
       const data = await api.getSecurityStatus();
       setSecurity(data);
-    } catch (err) {
-      console.error(err);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load security status from the host. The descriptions below still apply; live values may be missing.');
     } finally {
       setLoading(false);
     }
@@ -41,13 +44,13 @@ export const SecurityPage: React.FC = () => {
         <div>
           <span className="agnos-badge mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-            CRYPTOGRAPHIC AUDIT
+            SECURITY
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Security & Cryptographic Parameters
+            Security
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Active cipher suites, ephemeral key negotiation state, and cryptographic integrity boundaries.
+            How ATP protects transfers, and where its limits are. Please read the network note first.
           </p>
         </div>
 
@@ -62,6 +65,13 @@ export const SecurityPage: React.FC = () => {
           Refresh Parameters
         </button>
       </div>
+
+      <TrustedNetworkNote className="mb-8" />
+      {loadError && (
+        <Notice tone="error" className="mb-8">
+          {loadError}
+        </Notice>
+      )}
 
       {/* Grid of Cryptographic Pillars */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
@@ -87,7 +97,7 @@ export const SecurityPage: React.FC = () => {
             {security?.key_exchange || 'X25519 + HKDF'}
           </div>
           <p className="text-[11px] text-zinc-400">
-            Ephemeral Diffie-Hellman forward secrecy per session.
+            Ephemeral Diffie-Hellman per TCP session (forward secrecy against passive recording).
           </p>
         </div>
 
@@ -100,7 +110,7 @@ export const SecurityPage: React.FC = () => {
             SHA-256
           </div>
           <p className="text-[11px] text-zinc-400">
-            Full-file pre/post transmission cryptographic digest check.
+            Full-file digest checked after reassembly.
           </p>
         </div>
 
@@ -113,7 +123,7 @@ export const SecurityPage: React.FC = () => {
             96-bit Unique Nonce
           </div>
           <p className="text-[11px] text-zinc-400">
-            Monotonically strictly incremented IV per chunk stream.
+            Counter-based nonce, unique per chunk within a session.
           </p>
         </div>
       </div>
@@ -123,36 +133,47 @@ export const SecurityPage: React.FC = () => {
         <div className="flex items-center gap-2 mb-4">
           <Info className="w-4 h-4 text-agnos-vermilion" />
           <h2 className="text-base font-semibold text-white tracking-tight">
-            Cryptographic Defense in Depth: Role Distinction
+            What each layer does — and does not do
           </h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs leading-relaxed text-zinc-300">
           <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-            <strong className="text-white block mb-1 text-sm">1. Secure Key Establishment vs Hardcoded Secrets</strong>
+            <strong className="text-white block mb-1 text-sm">1. Pairing approval decides who can use ATP</strong>
             <p className="text-zinc-400">
-              Raw symmetric keys are <strong>never</strong> transmitted over the network or saved in source code. Client and server exchange Curve25519 ephemeral public keys and derive a distinct 256-bit symmetric session key via HKDF. Compromise of past keys cannot decrypt future traffic (forward secrecy).
+              A new device cannot send or receive files until the host approves it. Approved
+              devices hold a token the host can revoke at any time, and each device sees only
+              transfers it sent or received. Approval is a human decision — only approve
+              devices you recognise.
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-            <strong className="text-white block mb-1 text-sm">2. AES-GCM Authentication Tags vs Encryption Alone</strong>
+            <strong className="text-white block mb-1 text-sm">2. AES-256-GCM protects ATP's TCP leg</strong>
             <p className="text-zinc-400">
-              Encryption (AES-CTR/CBC) only hides content; an adversary could flip bits without knowing the plaintext. AES-GCM produces a 128-bit authentication tag over the ciphertext and header. If a single bit is modified, decryption immediately raises a fatal authentication error.
+              On ATP's TCP connection, each 64 KB chunk is encrypted with AES-256-GCM under a
+              session key derived from an ephemeral X25519 exchange. The 128-bit authentication
+              tag means a modified chunk is rejected instead of written. This does not cover
+              the browser-to-host HTTP leg described above, and the key exchange is not
+              certificate-authenticated — another reason to stay on a trusted network.
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-            <strong className="text-white block mb-1 text-sm">3. End-to-End SHA-256 vs Per-Chunk GCM Tags</strong>
+            <strong className="text-white block mb-1 text-sm">3. SHA-256 checks the finished file</strong>
             <p className="text-zinc-400">
-              Chunk-level GCM tags verify that each 64 KB segment was not tampered with in transit. However, SHA-256 verifies that the entire reassembled file on the receiving disk matches the original source file bit-for-bit, catching disk corruption, chunk reordering, or missing bytes.
+              After reassembly, the host compares the file's SHA-256 digest with the expected
+              digest. A mismatch — from corruption, missing or reordered chunks — means the
+              transfer is not marked complete.
             </p>
           </div>
 
           <div className="p-4 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-            <strong className="text-white block mb-1 text-sm">4. Server Resume Offset Validation</strong>
+            <strong className="text-white block mb-1 text-sm">4. Resume offsets are checked by the host</strong>
             <p className="text-zinc-400">
-              When a client attempts to resume an interrupted transfer, the server never blindly trusts the client's claimed byte offset. The server cross-references its SQLite checkpoint ledger and verifies actual byte length on disk before consenting to resume.
+              When a transfer resumes, the host does not take the client's word for how much
+              arrived. It checks its checkpoint records against the partial file on disk before
+              agreeing where to continue.
             </p>
           </div>
         </div>
@@ -161,10 +182,21 @@ export const SecurityPage: React.FC = () => {
       {/* Security Audit Trail */}
       <div>
         <h2 className="text-base font-semibold text-white tracking-tight mb-4">
-          Cryptographic Audit Events Log
+          Security audit events
         </h2>
 
-        {security?.audit_logs && security.audit_logs.length > 0 ? (
+        {loading && !security ? (
+          <LoadingState label="Loading security status…" />
+        ) : loadError && !security ? (
+          <ErrorState
+            title="Security status unavailable"
+            message={loadError}
+            onRetry={() => {
+              setLoading(true);
+              loadSecurity();
+            }}
+          />
+        ) : security?.audit_logs && security.audit_logs.length > 0 ? (
           <div className="agnos-card overflow-hidden">
             <table className="w-full text-left text-xs font-mono">
               <thead className="bg-white/[0.03] border-b border-white/[0.06] text-zinc-400">
@@ -208,7 +240,9 @@ export const SecurityPage: React.FC = () => {
           </div>
         ) : (
           <div className="agnos-card p-8 text-center text-xs text-zinc-500">
-            No active cryptographic security exceptions or audit warnings.
+            {isHostAdmin
+              ? 'No security audit events recorded yet.'
+              : 'Detailed audit events are only visible on the host device.'}
           </div>
         )}
       </div>

@@ -12,13 +12,13 @@ export const Footer: React.FC = () => {
             <div className="max-w-xl">
               <span className="agnos-badge mb-4">
                 <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-                READY FOR RESILIENT NETWORKS
+                FOR YOUR LOCAL NETWORK
               </span>
               <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mb-3">
-                Fault-tolerant file transport engineered for high latency and drops.
+                Send files between your own devices on a trusted local network.
               </h3>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                Persistent byte offsets, authenticated chunks, and zero unverified writes. Resume multi-gigabyte transfers instantly from the exact interrupted byte.
+                Host-approved pairing, resumable chunked transfers, and SHA-256 verification of every completed file. Each device sees only its own transfers.
               </p>
             </div>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
@@ -26,13 +26,13 @@ export const Footer: React.FC = () => {
                 to="/app/send"
                 className="inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-semibold bg-agnos-vermilion text-white hover:bg-agnos-vermilion-hover transition-all shadow-lg shadow-agnos-vermilion/20 hover:scale-[1.02]"
               >
-                Launch Transfer Node
+                Open the console
               </Link>
               <Link
                 to="/app/security"
                 className="inline-flex items-center justify-center px-6 py-3 rounded-full text-sm font-medium text-zinc-300 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.08] transition-colors"
               >
-                Verify Cryptography
+                Security details
               </Link>
             </div>
           </div>
@@ -47,14 +47,14 @@ export const Footer: React.FC = () => {
               <div className="w-7 h-7 rounded-lg bg-agnos-vermilion flex items-center justify-center text-white">
                 <Shield className="w-3.5 h-3.5" />
               </div>
-              <span className="font-bold tracking-tight text-white">ATP Transport</span>
+              <span className="font-bold tracking-tight text-white">ATP Secure File Transfer</span>
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed mb-4">
-              Agnos Transfer Protocol is a secure TCP application-layer file transmission engine featuring AES-256-GCM authenticated encryption and atomic checkpoint recovery.
+              ATP Secure File Transfer runs on a host device on your local network. Approved devices can send files to each other, resume interrupted transfers, and check completed files against their SHA-256 digest.
             </p>
             <div className="flex items-center gap-2 text-xs text-zinc-500 font-mono">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Version 1.0.0 (Protocol ATP1)</span>
+              <span>Protocol ATP1 • Local network only</span>
             </div>
           </div>
 
@@ -77,7 +77,7 @@ export const Footer: React.FC = () => {
               </li>
               <li className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-zinc-500" />
-                <span>Atomic SQLite Checkpoints</span>
+                <span>SQLite transfer checkpoints</span>
               </li>
             </ul>
           </div>
@@ -89,9 +89,9 @@ export const Footer: React.FC = () => {
             <ul className="space-y-2.5 text-xs text-zinc-400">
               <li>Cipher: <strong className="text-zinc-200">AES-256-GCM</strong></li>
               <li>Key Exchange: <strong className="text-zinc-200">X25519 + HKDF-SHA256</strong></li>
-              <li>Authentication Tag: <strong className="text-zinc-200">128-bit Poly1305 / GHASH</strong></li>
+              <li>Authentication Tag: <strong className="text-zinc-200">128-bit GCM tag</strong></li>
               <li>Nonce: <strong className="text-zinc-200">96-bit Unique Per Chunk</strong></li>
-              <li>Integrity: <strong className="text-zinc-200">End-to-End SHA-256 Digest</strong></li>
+              <li>Integrity: <strong className="text-zinc-200">SHA-256 file digest</strong></li>
             </ul>
           </div>
 
@@ -107,16 +107,16 @@ export const Footer: React.FC = () => {
                 <Link to="/app/transfers" className="hover:text-white transition-colors">Transfer History & Resume</Link>
               </li>
               <li>
-                <Link to="/app/send" className="hover:text-white transition-colors">Transmit File via TCP</Link>
+                <Link to="/app/send" className="hover:text-white transition-colors">Send a file</Link>
               </li>
               <li>
-                <Link to="/app/received" className="hover:text-white transition-colors">Received Files Vault</Link>
+                <Link to="/app/received" className="hover:text-white transition-colors">Your files</Link>
               </li>
               <li>
-                <Link to="/app/activity" className="hover:text-white transition-colors">Network Activity Audit</Link>
+                <Link to="/app/activity" className="hover:text-white transition-colors">Activity</Link>
               </li>
               <li>
-                <Link to="/app/security" className="hover:text-white transition-colors">Cryptographic Audit</Link>
+                <Link to="/app/security" className="hover:text-white transition-colors">Security</Link>
               </li>
             </ul>
           </div>
@@ -124,11 +124,10 @@ export const Footer: React.FC = () => {
 
         {/* Bottom bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-zinc-500 gap-4">
-          <p>© 2026 ATP Network. Built with Google Antigravity. Inspired by Agnos visual aesthetics.</p>
+          <p>© 2026 ATP Secure File Transfer.</p>
           <div className="flex items-center gap-6">
-            <span>TCP Engine :9000</span>
-            <span>FastAPI Control :8000</span>
-            <span>Local Node: 127.0.0.1</span>
+            <span>Use on a trusted Wi-Fi network</span>
+            <span>Console over local HTTP (no HTTPS)</span>
           </div>
         </div>
       </div>

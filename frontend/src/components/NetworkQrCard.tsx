@@ -13,6 +13,7 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
   const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const fetchNetwork = async () => {
@@ -69,9 +70,10 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      // Fallback
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      // Clipboard is often unavailable on a plain-HTTP LAN origin; say
+      // so instead of claiming the address was copied.
+      setCopyFailed(true);
+      setTimeout(() => setCopyFailed(false), 3000);
     }
   };
 
@@ -98,6 +100,7 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
         <button
           onClick={fetchNetwork}
           title="Refresh Network Address"
+          aria-label="Refresh network address"
           className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.06] transition-colors"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -111,7 +114,7 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
-              alt="Scan QR code to access ATP on local network"
+              alt={`QR code for the ATP Secure File Transfer address ${effectiveUrl}`}
               className={compact ? 'w-36 h-36 rounded-lg' : 'w-48 h-48 rounded-lg'}
             />
           ) : (
@@ -139,6 +142,7 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
                 onClick={handleCopy}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.08] hover:bg-agnos-vermilion hover:text-white text-zinc-200 transition-colors"
                 title="Copy address to clipboard"
+                aria-label="Copy network address to clipboard"
               >
                 {copied ? (
                   <>
@@ -159,6 +163,7 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
                 rel="noreferrer"
                 className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
                 title="Open in new tab"
+                aria-label="Open network address in a new tab"
               >
                 <ExternalLink className="w-3 h-3" />
               </a>
@@ -166,8 +171,14 @@ export const NetworkQrCard: React.FC<NetworkQrCardProps> = ({ className = '', co
           </div>
 
           {/* Wi-Fi note */}
+          {copyFailed && (
+            <p role="alert" className="text-[11px] text-rose-400 mt-2.5 max-w-xs leading-relaxed">
+              Copying is not available here — select the address above and copy it manually.
+            </p>
+          )}
           <p className="text-[11px] text-zinc-400 mt-2.5 max-w-xs leading-relaxed">
-            Ensure devices are connected to the same Wi-Fi network. Point your camera at the QR code to open the dashboard instantly.
+            Connect the other device to the same trusted Wi-Fi network, then scan the
+            QR code. The host will be asked to approve it before it can send or receive files.
           </p>
         </div>
       </div>

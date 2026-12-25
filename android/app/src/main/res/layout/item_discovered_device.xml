@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
@@ -12,7 +13,7 @@
         android:layout_width="32dp"
         android:layout_height="32dp"
         android:src="@drawable/ic_nav_host"
-        android:contentDescription="Device Icon" />
+        android:contentDescription="@null" />
 
     <LinearLayout
         android:layout_width="0dp"
@@ -25,7 +26,7 @@
             android:id="@+id/txt_device_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="ATP Desktop Server"
+            tools:text="ATP Desktop Server"
             android:textColor="@color/atp_text_primary"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -35,7 +36,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="http://192.168.1.5:8000"
+            tools:text="http://192.168.1.5:8000"
             android:textColor="@color/atp_text_secondary"
             android:textSize="12sp"
             android:fontFamily="monospace" />
@@ -44,9 +45,9 @@
     <Button
         android:id="@+id/btn_connect_discovered"
         android:layout_width="wrap_content"
-        android:layout_height="36dp"
+        android:layout_height="48dp"
         android:background="@drawable/bg_button_primary"
-        android:text="Connect"
+        android:text="@string/nav_connect"
         android:textColor="@color/white"
         android:textSize="12sp"
         android:textStyle="bold"

@@ -1,11 +1,19 @@
 # Performance Evaluation & Benchmarking
 
+> **Currency note (25 December 2026):** the figures below are the
+> recorded desktop-loopback measurements from the original benchmark
+> run. They predate the December 2026 presence/pairing/hardening
+> phases, have not been re-measured since, and there is no equivalent
+> Android benchmark yet. Re-run `python -m backend.benchmark` for
+> current desktop numbers; the benchmark client authenticates over
+> loopback as the host device, as `AUTH_REQ` now requires.
+
 ## 1. Benchmarking Environment
 
 - **Operating System**: Windows 11 (64-bit)
 - **Runtime**: Python 3.11.9, Node.js 24.20.0
 - **Transport**: Real TCP sockets over loopback (`127.0.0.1:9009`)
-- **Cipher Suite**: AES-256-GCM (256-bit key, 128-bit Poly1305/GHASH tag, 96-bit unique IV)
+- **Cipher Suite**: AES-256-GCM (256-bit key, 128-bit GHASH tag, 96-bit unique IV)
 - **Key Exchange**: X25519 Ephemeral ECDH + HKDF-SHA256
 - **Chunk Size**: 65,536 bytes (64 KB)
 

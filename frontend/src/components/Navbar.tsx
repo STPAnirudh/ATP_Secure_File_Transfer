@@ -38,10 +38,11 @@ export const Navbar: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  const totalDevicesOnline = Math.max(
-    connectedDevices.length,
-    health?.active_devices_count || 1
-  );
+  // Active-device list is the single source of truth (heartbeat within
+  // 60s); health count is only a fallback before the list first loads.
+  const totalDevicesOnline = connectedDevices.length > 0
+    ? connectedDevices.length
+    : (health?.active_devices_count ?? 1);
 
   return (
     <header className="sticky top-0 z-50 w-full backdrop-blur-xl bg-agnos-dark/85 border-b border-white/[0.06] transition-colors">
@@ -54,8 +55,8 @@ export const Navbar: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <span className="text-base font-semibold tracking-tight text-white flex items-center gap-1.5">
-                ATP <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-                <span className="text-xs font-normal text-zinc-400 hidden sm:inline">Engine</span>
+                ATP <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion" aria-hidden="true"></span>
+                <span className="text-xs font-normal text-zinc-400 hidden md:inline">Secure File Transfer</span>
               </span>
             </div>
           </Link>
@@ -65,6 +66,7 @@ export const Navbar: React.FC = () => {
             onClick={() => setShowDevicesModal(true)}
             className="hidden sm:flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs transition-colors cursor-pointer text-left"
             title="Click to view connected devices and change your device name"
+            aria-label={`Host ${health ? 'online' : 'offline'}. View connected devices and change your device name`}
           >
             <span className={`w-2 h-2 rounded-full ${health ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
             <span className="text-zinc-300 font-mono">
@@ -104,7 +106,8 @@ export const Navbar: React.FC = () => {
             onClick={toggleTheme}
             className="p-2 rounded-full text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all hover:scale-105 cursor-pointer shrink-0"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-            aria-label="Toggle Theme"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-pressed={theme === 'light'}
           >
             {theme === 'dark' ? (
               <Sun className="w-4 h-4 text-amber-400" />
@@ -118,6 +121,7 @@ export const Navbar: React.FC = () => {
             onClick={() => setShowDevicesModal(true)}
             className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-all cursor-pointer shrink-0"
             title={`Your device: ${deviceName}. Click to manage name and view online peers.`}
+            aria-label={`Your device: ${deviceName}. Manage name and view online devices`}
           >
             <Smartphone className="w-3.5 h-3.5 text-agnos-vermilion" />
             <span className="hidden sm:inline max-w-[90px] truncate">{deviceName}</span>
@@ -128,6 +132,7 @@ export const Navbar: React.FC = () => {
             onClick={() => setShowQrModal(true)}
             className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-medium text-zinc-300 hover:text-white bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.1] transition-all hover:scale-105 cursor-pointer shrink-0"
             title="Scan QR to connect from other devices on Wi-Fi"
+            aria-label="Show QR code to connect another device on this Wi-Fi network"
           >
             <QrCode className="w-3.5 h-3.5 text-agnos-vermilion" />
             <span className="hidden sm:inline">Connect</span>

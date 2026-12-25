@@ -25,29 +25,29 @@
 
         <ImageButton
             android:id="@+id/btn_back"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_back"
-            android:contentDescription="Back" />
+            android:contentDescription="@string/scanner_close_scanner" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:layout_marginStart="12dp"
-            android:text="Scan Desktop QR Code"
+            android:text="@string/main_scan_desktop_qr_code"
             android:textColor="@color/atp_text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
 
         <ImageButton
             android:id="@+id/btn_torch"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_flash_on"
-            android:contentDescription="Toggle Flash" />
+            android:contentDescription="@string/scanner_toggle_flashlight" />
     </LinearLayout>
 
     <!-- Bottom Instructions Overlay -->
@@ -63,7 +63,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Align QR Code within the frame"
+            android:text="@string/scanner_align_qr_code_within_the_frame"
             android:textColor="@color/atp_text_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -72,7 +72,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Scan the QR code shown on your ATP Desktop dashboard or another hosting device on your Wi-Fi"
+            android:text="@string/scanner_scan_the_qr_code_shown_on"
             android:textColor="@color/atp_text_secondary"
             android:textSize="13sp"
             android:gravity="center" />

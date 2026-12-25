@@ -31,17 +31,33 @@ class StorageManager:
         total_chunks: int,
         sha256_hash: str,
         client_ip: str,
-        session_key_fingerprint: str
+        session_key_fingerprint: str,
+        sender_device_id: str = "anonymous",
+        sender_name: Optional[str] = None,
+        target_device_id: str = "broadcast",
+        target_name: Optional[str] = None,
+        is_broadcast: bool = False,
+        recipients=None,
     ):
-        """Creates or resets transfer metadata in SQLite."""
+        """Creates or resets transfer metadata in SQLite.
+
+        Phase 2: sender/target identity snapshots and the recipient rows
+        (direct target or broadcast snapshot) are stored with the
+        transfer. On conflict (re-init of an existing transfer) the
+        original sender/target/recipients are kept, except that a legacy
+        anonymous sender is replaced by the authenticated one.
+        `recipients` is an iterable of (device_id, device_name).
+        """
         conn = get_db()
         cursor = conn.cursor()
         cursor.execute("""
             INSERT INTO transfers (
                 id, file_name, file_size, total_chunks, transferred_bytes,
                 completed_chunks, sha256_hash, status, direction, client_ip,
-                session_key_fingerprint, updated_at
-            ) VALUES (?, ?, ?, ?, 0, 0, ?, 'in_progress', 'upload', ?, ?, CURRENT_TIMESTAMP)
+                session_key_fingerprint, sender_device_id, sender_name,
+                target_device_id, target_name, is_broadcast, updated_at
+            ) VALUES (?, ?, ?, ?, 0, 0, ?, 'in_progress', 'upload', ?, ?,
+                      ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
             ON CONFLICT(id) DO UPDATE SET
                 file_name = excluded.file_name,
                 file_size = excluded.file_size,
@@ -51,8 +67,23 @@ class StorageManager:
                 direction = excluded.direction,
                 client_ip = excluded.client_ip,
                 session_key_fingerprint = excluded.session_key_fingerprint,
+                sender_device_id = CASE
+                    WHEN transfers.sender_device_id IN ('anonymous', 'unknown', '')
+                         OR transfers.sender_device_id IS NULL
+                    THEN excluded.sender_device_id
+                    ELSE transfers.sender_device_id END,
+                sender_name = COALESCE(transfers.sender_name, excluded.sender_name),
                 updated_at = CURRENT_TIMESTAMP
-        """, (transfer_id, filename, file_size, total_chunks, sha256_hash, client_ip, session_key_fingerprint))
+        """, (transfer_id, filename, file_size, total_chunks, sha256_hash,
+              client_ip, session_key_fingerprint, sender_device_id,
+              sender_name, target_device_id, target_name,
+              1 if is_broadcast else 0))
+        for recipient_id, recipient_name in (recipients or []):
+            cursor.execute("""
+                INSERT OR IGNORE INTO transfer_recipients (
+                    transfer_id, recipient_device_id, recipient_name, status
+                ) VALUES (?, ?, ?, 'pending')
+            """, (transfer_id, recipient_id, recipient_name or recipient_id))
         conn.commit()
         conn.close()
 
@@ -67,7 +98,9 @@ class StorageManager:
             transfer_id,
             "TRANSFER_INIT",
             f"Transfer initialized for {filename} ({file_size} bytes, {total_chunks} chunks)",
-            "info"
+            "info",
+            actor_device_id=sender_device_id
+            if sender_device_id not in ("anonymous", "unknown", "") else None,
         )
 
     @staticmethod
@@ -134,13 +167,15 @@ class StorageManager:
         """
         conn = get_db()
         cursor = conn.cursor()
-        cursor.execute("SELECT file_name, file_size, sha256_hash FROM transfers WHERE id = ?", (transfer_id,))
+        cursor.execute("SELECT file_name, file_size, sha256_hash, sender_device_id FROM transfers WHERE id = ?", (transfer_id,))
         row = cursor.fetchone()
         if not row:
             conn.close()
             return False, "Transfer record not found"
 
         file_name = row["file_name"]
+        sender_id = row["sender_device_id"]
+        actor = sender_id if sender_id not in ("anonymous", "unknown", "", None) else None
         file_size = row["file_size"]
         expected_sha256 = row["sha256_hash"].lower()
 
@@ -155,7 +190,7 @@ class StorageManager:
                            (f"File size mismatch: {actual_size} != {file_size}", transfer_id))
             conn.commit()
             conn.close()
-            log_activity(transfer_id, "INTEGRITY_FAILED", f"Size mismatch: actual {actual_size} vs expected {file_size}", "error")
+            log_activity(transfer_id, "INTEGRITY_FAILED", f"Size mismatch: actual {actual_size} vs expected {file_size}", "error", actor_device_id=actor)
             return False, f"Size mismatch: {actual_size} != {file_size}"
 
         # Compute full-file SHA-256
@@ -167,7 +202,7 @@ class StorageManager:
             conn.close()
             log_security("INTEGRITY_MISMATCH", transfer_id, "REJECTED",
                          f"Computed {actual_sha256} != expected {expected_sha256}")
-            log_activity(transfer_id, "INTEGRITY_FAILED", "SHA-256 mismatch detected; rejecting file", "error")
+            log_activity(transfer_id, "INTEGRITY_FAILED", "SHA-256 mismatch detected; rejecting file", "error", actor_device_id=actor)
             return False, "SHA-256 checksum mismatch"
 
         # Safe atomic move to received vault
@@ -185,7 +220,7 @@ class StorageManager:
         conn.commit()
         conn.close()
 
-        log_activity(transfer_id, "TRANSFER_COMPLETE", f"File {file_name} successfully verified and committed to storage vault", "success")
+        log_activity(transfer_id, "TRANSFER_COMPLETE", f"File {file_name} successfully verified and committed to storage vault", "success", actor_device_id=actor)
         log_security("INTEGRITY_VERIFIED", transfer_id, "VERIFIED", f"SHA-256 digest match: {actual_sha256}")
         return True, "File verified and finalized"
 

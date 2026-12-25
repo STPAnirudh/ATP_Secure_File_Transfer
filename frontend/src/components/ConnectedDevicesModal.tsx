@@ -10,7 +10,7 @@ interface Props {
 }
 
 export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpenQr }) => {
-  const { deviceId, deviceName, renameDevice, connectedDevices } = useDevice();
+  const { deviceId, deviceName, renameDevice, connectedDevices, pairingStatus } = useDevice();
   const [editing, setEditing] = useState(false);
   const [newName, setNewName] = useState(deviceName);
   const [saving, setSaving] = useState(false);
@@ -36,10 +36,11 @@ export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpen
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-[#141428] text-white rounded-2xl p-6 sm:p-8 overflow-hidden shadow-2xl border border-white/[0.1] modal-box">
+      <div role="dialog" aria-modal="true" aria-label="Connected devices" className="relative w-full max-w-lg bg-[#141428] text-white rounded-2xl p-6 sm:p-8 overflow-hidden shadow-2xl border border-white/[0.1] modal-box">
         {/* Close button */}
         <button
           onClick={onClose}
+          aria-label="Close connected devices dialog"
           className="absolute top-5 right-5 p-1 rounded-full text-zinc-400 hover:text-white transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -56,7 +57,7 @@ export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpen
           Connected Devices
         </h2>
         <p className="text-xs text-zinc-400 modal-subtext mb-6">
-          Devices active on this Wi-Fi node. Choose how you appear and select targets for direct transfer.
+          Approved devices active on this Wi-Fi network, and how this device appears to them.
         </p>
 
         {/* Current Device Box */}
@@ -66,7 +67,13 @@ export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpen
               Your Current Device
             </span>
             <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
-              Online (Active)
+              {pairingStatus === 'host'
+                ? 'Host'
+                : pairingStatus === 'approved'
+                ? 'Paired • Online'
+                : pairingStatus === 'pending'
+                ? 'Waiting for approval'
+                : 'Not paired'}
             </span>
           </div>
 
@@ -96,6 +103,7 @@ export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpen
             <div className="mt-2 flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Your device name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 placeholder="Enter custom device name..."
@@ -128,7 +136,9 @@ export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpen
 
           {connectedDevices.length === 0 ? (
             <div className="p-4 rounded-xl text-center text-xs text-zinc-400 modal-subtext device-item-empty">
-              Only this device is currently connected. Scan the QR code from your phone or other device to join!
+              {pairingStatus === 'approved' || pairingStatus === 'host'
+                ? 'No other approved devices are online right now. Scan the QR code from another device so it can request pairing.'
+                : 'Pair with the host to see which approved devices are online.'}
             </div>
           ) : (
             connectedDevices.map((dev) => {
@@ -152,8 +162,13 @@ export const ConnectedDevicesModal: React.FC<Props> = ({ isOpen, onClose, onOpen
                           {isSelf ? deviceName : dev.device_name}
                         </span>
                         {isSelf && (
-                          <span className="text-[10px] px-1.5 py-0.2 rounded bg-agnos-vermilion/20 text-agnos-vermilion font-mono">
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-agnos-vermilion/20 text-agnos-vermilion font-mono">
                             You
+                          </span>
+                        )}
+                        {dev.is_host && (
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/[0.06] text-zinc-300 font-mono">
+                            Host
                           </span>
                         )}
                       </div>

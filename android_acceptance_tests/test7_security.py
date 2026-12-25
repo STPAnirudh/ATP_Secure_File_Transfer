@@ -1,170 +1,129 @@
-import os
-import sys
-import time
-import uuid
-import struct
-import json
+"""Test 7: cryptographic security / tamper rejection on the phone host.
+
+Each case handshakes AND authenticates as the paired desktop (Phase 2:
+handshake alone is not authentication), then sends corrupted data:
+  7.3A tampered ciphertext   -> rejected (AEAD tag failure)
+  7.3B tampered auth tag     -> rejected
+  7.4  whole-file SHA-256 mismatch -> completion reported unsuccessful
+"""
 import hashlib
-from pathlib import Path
+import json
+import uuid
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from backend.app.tcp_engine.client import TcpTransferClient
-from backend.app.tcp_engine.protocol import ProtocolEngine, MsgType
-from backend.app.tcp_engine.crypto import CryptographyEngine
+from atp_acceptance import ensure_paired, parse_config, tcp_client
 
-PHONE_IP = "192.168.1.10"
-PHONE_PORT = 9000
 
-def test_tampered_ciphertext():
-    print("\n--- Test 7.3A: Tampered Ciphertext Rejection ---")
-    client = TcpTransferClient(host=PHONE_IP, port=PHONE_PORT)
+def _open_transfer(cfg, identity, filename, sha256_hash):
+    """Handshake + AUTH + TRANSFER_INIT; returns (client, key, id)."""
+    from backend.app.tcp_engine.protocol import MsgType, ProtocolEngine
+    client = tcp_client(cfg, identity)
     client.connect()
     key = client.perform_handshake()
-    print("[+] Cryptographic handshake established (X25519 + HKDF-SHA256)")
-
+    auth = client.authenticate()
+    assert auth.get("authenticated"), f"TCP auth failed: {auth}"
     transfer_id = str(uuid.uuid4())
-    init_data = {
+    client.sock.sendall(ProtocolEngine.pack_json(MsgType.TRANSFER_INIT, {
         "transfer_id": transfer_id,
-        "filename": "tamper_test.bin",
+        "filename": filename,
         "file_size": 1024,
         "total_chunks": 1,
-        "sha256_hash": "a" * 64
-    }
-    client.sock.sendall(ProtocolEngine.pack_json(MsgType.TRANSFER_INIT, init_data))
+        "sha256_hash": sha256_hash,
+    }))
     msg_type, body = ProtocolEngine.read_message_sync(client.sock)
-    assert msg_type == MsgType.TRANSFER_ACK, f"Expected TRANSFER_ACK, got {msg_type}"
+    assert msg_type == MsgType.TRANSFER_ACK, (
+        f"Expected TRANSFER_ACK, got {msg_type}: {body}")
+    return client, key, transfer_id
 
-    # Encrypt 1024 bytes
-    plaintext = b"A" * 1024
+
+def _send_chunk(client, key, transfer_id, plaintext, tamper=None):
+    from backend.app.tcp_engine.crypto import CryptographyEngine
+    from backend.app.tcp_engine.protocol import ProtocolEngine
     nonce = CryptographyEngine.generate_nonce(0, client.client_salt)
-    ciphertext, tag = CryptographyEngine.encrypt_chunk(key, plaintext, nonce)
+    ciphertext, tag = CryptographyEngine.encrypt_chunk(
+        key, plaintext, nonce)
+    if tamper == "ciphertext":
+        mutated = bytearray(ciphertext)
+        mutated[10] ^= 0xFF
+        ciphertext = bytes(mutated)
+    elif tamper == "tag":
+        mutated = bytearray(tag)
+        mutated[0] ^= 0x01
+        tag = bytes(mutated)
+    client.sock.sendall(ProtocolEngine.pack_chunk(
+        transfer_id=transfer_id, chunk_index=0, byte_offset=0,
+        nonce=nonce, tag=tag, ciphertext=ciphertext))
 
-    # TAMPER: Flip bits in ciphertext
-    tampered_ciphertext = bytearray(ciphertext)
-    tampered_ciphertext[10] ^= 0xFF
-    tampered_ciphertext = bytes(tampered_ciphertext)
 
-    chunk_packet = ProtocolEngine.pack_chunk(
-        transfer_id=transfer_id,
-        chunk_index=0,
-        byte_offset=0,
-        nonce=nonce,
-        tag=tag,
-        ciphertext=tampered_ciphertext
-    )
-    client.sock.sendall(chunk_packet)
-
-    # Expect ERROR response or rejection from server
+def _expect_rejection(client, label):
+    from backend.app.tcp_engine.protocol import MsgType, ProtocolEngine
     try:
-        resp_type, resp_body = ProtocolEngine.read_message_sync(client.sock)
-        print(f"Server response to tampered chunk: msg_type={resp_type}, body={resp_body}")
-        assert resp_type == MsgType.ERROR or b"tamper" in resp_body.lower() or b"tag" in resp_body.lower() or b"failed" in resp_body.lower()
-        print("[PASS] Server successfully rejected tampered ciphertext!")
+        msg_type, body = ProtocolEngine.read_message_sync(client.sock)
+        print(f"Server response ({label}): type={msg_type} body={body}")
+        assert msg_type == MsgType.ERROR or any(
+            word in body.lower()
+            for word in (b"tamper", b"tag", b"failed", b"error")), (
+            f"Server did not reject {label}")
+        print(f"[PASS] Server rejected {label}")
     except (EOFError, ConnectionResetError):
-        print("[PASS] Server immediately dropped connection on AEAD tag failure!")
+        print(f"[PASS] Server dropped connection on {label}")
+
+
+def test_tampered_ciphertext(cfg, identity):
+    print("\n--- Test 7.3A: tampered ciphertext ---")
+    client, key, tid = _open_transfer(cfg, identity, "tamper_test.bin",
+                                      "a" * 64)
+    try:
+        _send_chunk(client, key, tid, b"A" * 1024, tamper="ciphertext")
+        _expect_rejection(client, "tampered ciphertext")
     finally:
         client.close()
 
-def test_tampered_tag():
-    print("\n--- Test 7.3B: Tampered 128-bit Authentication Tag Rejection ---")
-    client = TcpTransferClient(host=PHONE_IP, port=PHONE_PORT)
-    client.connect()
-    key = client.perform_handshake()
 
-    transfer_id = str(uuid.uuid4())
-    init_data = {
-        "transfer_id": transfer_id,
-        "filename": "tag_tamper.bin",
-        "file_size": 1024,
-        "total_chunks": 1,
-        "sha256_hash": "b" * 64
-    }
-    client.sock.sendall(ProtocolEngine.pack_json(MsgType.TRANSFER_INIT, init_data))
-    msg_type, body = ProtocolEngine.read_message_sync(client.sock)
-    assert msg_type == MsgType.TRANSFER_ACK
-
-    plaintext = b"B" * 1024
-    nonce = CryptographyEngine.generate_nonce(0, client.client_salt)
-    ciphertext, tag = CryptographyEngine.encrypt_chunk(key, plaintext, nonce)
-
-    # TAMPER: Corrupt authentication tag
-    tampered_tag = bytearray(tag)
-    tampered_tag[0] ^= 0x01
-    tampered_tag = bytes(tampered_tag)
-
-    chunk_packet = ProtocolEngine.pack_chunk(
-        transfer_id=transfer_id,
-        chunk_index=0,
-        byte_offset=0,
-        nonce=nonce,
-        tag=tampered_tag,
-        ciphertext=ciphertext
-    )
-    client.sock.sendall(chunk_packet)
-
+def test_tampered_tag(cfg, identity):
+    print("\n--- Test 7.3B: tampered authentication tag ---")
+    client, key, tid = _open_transfer(cfg, identity, "tag_tamper.bin",
+                                      "b" * 64)
     try:
-        resp_type, resp_body = ProtocolEngine.read_message_sync(client.sock)
-        print(f"Server response to tampered tag: msg_type={resp_type}, body={resp_body}")
-        assert resp_type == MsgType.ERROR or b"failed" in resp_body.lower()
-        print("[PASS] Server successfully rejected tampered auth tag!")
-    except (EOFError, ConnectionResetError):
-        print("[PASS] Server immediately severed socket on invalid AEAD tag!")
+        _send_chunk(client, key, tid, b"B" * 1024, tamper="tag")
+        _expect_rejection(client, "tampered tag")
     finally:
         client.close()
 
-def test_whole_file_hash_mismatch():
-    print("\n--- Test 7.4: Whole-File SHA-256 Digest Mismatch Detection ---")
-    client = TcpTransferClient(host=PHONE_IP, port=PHONE_PORT)
-    client.connect()
-    key = client.perform_handshake()
 
-    transfer_id = str(uuid.uuid4())
-    fake_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
-    init_data = {
-        "transfer_id": transfer_id,
-        "filename": "hash_mismatch.bin",
-        "file_size": 1024,
-        "total_chunks": 1,
-        "sha256_hash": fake_sha256
-    }
-    client.sock.sendall(ProtocolEngine.pack_json(MsgType.TRANSFER_INIT, init_data))
-    msg_type, _ = ProtocolEngine.read_message_sync(client.sock)
-    assert msg_type == MsgType.TRANSFER_ACK
-
-    # Send valid encrypted chunk with data that won't match fake_sha256
+def test_whole_file_hash_mismatch(cfg, identity):
+    print("\n--- Test 7.4: whole-file SHA-256 mismatch ---")
+    from backend.app.tcp_engine.protocol import MsgType, ProtocolEngine
     plaintext = b"X" * 1024
-    nonce = CryptographyEngine.generate_nonce(0, client.client_salt)
-    ciphertext, tag = CryptographyEngine.encrypt_chunk(key, plaintext, nonce)
+    wrong_hash = hashlib.sha256(b"not the content").hexdigest()
+    client, key, tid = _open_transfer(cfg, identity, "hash_mismatch.bin",
+                                      wrong_hash)
+    try:
+        _send_chunk(client, key, tid, plaintext)
+        ack_type, ack_body = ProtocolEngine.read_message_sync(client.sock)
+        assert ack_type == MsgType.CHUNK_ACK, (
+            f"Expected CHUNK_ACK, got {ack_type}: {ack_body}")
+        client.sock.sendall(ProtocolEngine.pack_json(
+            MsgType.COMPLETE, {"transfer_id": tid}))
+        comp_type, comp_body = ProtocolEngine.read_message_sync(
+            client.sock)
+        print(f"Completion response: type={comp_type} body={comp_body}")
+        payload = json.loads(comp_body.decode())
+        assert payload.get("success") is False, (
+            "Server marked a hash-mismatched file successful!")
+        print("[PASS] Server caught the SHA-256 integrity violation")
+    finally:
+        client.close()
 
-    chunk_packet = ProtocolEngine.pack_chunk(
-        transfer_id=transfer_id,
-        chunk_index=0,
-        byte_offset=0,
-        nonce=nonce,
-        tag=tag,
-        ciphertext=ciphertext
-    )
-    client.sock.sendall(chunk_packet)
-    ack_type, ack_body = ProtocolEngine.read_message_sync(client.sock)
-    print(f"DEBUG: ack_type={ack_type}, ack_body={ack_body}")
-    assert ack_type == MsgType.CHUNK_ACK
-
-    # Send COMPLETE
-    client.sock.sendall(ProtocolEngine.pack_json(MsgType.COMPLETE, {"transfer_id": transfer_id}))
-    comp_type, comp_body = ProtocolEngine.read_message_sync(client.sock)
-    print(f"Server response to hash mismatch: msg_type={comp_type}, body={comp_body}")
-
-    resp_json = json.loads(comp_body.decode())
-    assert resp_json.get("success") is False, "Server incorrectly marked mismatched hash as successful!"
-    print(f"[PASS] Server caught hash integrity violation: {resp_json.get('message')}")
-    client.close()
 
 def main():
-    print("=== TEST 7: CRYPTOGRAPHIC SECURITY & INTEGRITY VERIFICATION ===")
-    test_tampered_ciphertext()
-    test_tampered_tag()
-    test_whole_file_hash_mismatch()
-    print("\n[PASS] All Security & Tampering Rejection tests PASSED successfully!")
+    cfg, _args = parse_config(__doc__)
+    print("=== TEST 7: CRYPTOGRAPHIC SECURITY & INTEGRITY ===")
+    identity = ensure_paired(cfg)
+    test_tampered_ciphertext(cfg, identity)
+    test_tampered_tag(cfg, identity)
+    test_whole_file_hash_mismatch(cfg, identity)
+    print("\n[PASS] All security / tamper-rejection tests passed")
+
 
 if __name__ == "__main__":
     main()

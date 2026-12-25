@@ -97,21 +97,55 @@ def test_tcp_file_download(tcp_server, tmp_path):
     assert download_dest.read_bytes() == vault_file.read_bytes()
 
 def test_tcp_authentication(tcp_server):
-    """Verifies TCP socket authentication layer."""
+    """Phase 2: TCP auth is pairing-token / loopback host-local.
+
+    Legacy username/password is rejected, and TRANSFER_INIT before
+    AUTH_REQ is refused (handshake alone is not authentication).
+    """
+    import json as _json
+    from backend.app.tcp_engine.protocol import ProtocolEngine, MsgType
+
+    # Loopback host-local identity (no token)
     client = TcpTransferClient(host="127.0.0.1", port=TEST_PORT)
     client.connect()
     client.perform_handshake()
-
-    # Valid admin credentials
-    auth_res = client.authenticate("admin", "admin123")
+    auth_res = client.authenticate()
     assert auth_res["authenticated"] is True
+    assert auth_res["is_host"] is True
+    assert auth_res["is_host_admin"] is True
     assert auth_res["role"] == "admin"
     client.close()
 
-    # Invalid credentials
+    # Invalid pairing token
     client2 = TcpTransferClient(host="127.0.0.1", port=TEST_PORT)
     client2.connect()
     client2.perform_handshake()
-    auth_bad = client2.authenticate("admin", "wrongpassword")
+    auth_bad = client2.authenticate(device_id="some_device", token="atp_wrong")
     assert auth_bad["authenticated"] is False
     client2.close()
+
+    # Legacy username/password payload is rejected outright
+    client3 = TcpTransferClient(host="127.0.0.1", port=TEST_PORT)
+    client3.connect()
+    client3.perform_handshake()
+    client3.sock.sendall(ProtocolEngine.pack_json(
+        MsgType.AUTH_REQ, {"username": "admin", "password": "admin123"}))
+    msg_type, body = ProtocolEngine.read_message_sync(client3.sock)
+    assert msg_type == MsgType.AUTH_RESP
+    assert _json.loads(body.decode("utf-8"))["authenticated"] is False
+    client3.close()
+
+    # TRANSFER_INIT without AUTH_REQ is refused
+    client4 = TcpTransferClient(host="127.0.0.1", port=TEST_PORT)
+    client4.connect()
+    client4.perform_handshake()
+    client4.sock.sendall(ProtocolEngine.pack_json(MsgType.TRANSFER_INIT, {
+        "transfer_id": "00000000-0000-0000-0000-000000000001",
+        "filename": "unauthenticated.bin",
+        "file_size": 1,
+        "total_chunks": 1,
+        "sha256_hash": "0" * 64,
+    }))
+    msg_type, body = ProtocolEngine.read_message_sync(client4.sock)
+    assert msg_type == MsgType.ERROR
+    client4.close()

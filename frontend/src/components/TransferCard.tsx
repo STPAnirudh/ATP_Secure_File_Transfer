@@ -1,14 +1,25 @@
 import React from 'react';
 import { Transfer } from '../types';
 import { StatusBadge } from './StatusBadge';
+import { useDevice } from '../context/DeviceContext';
+import {
+  isBroadcastTransfer,
+  senderLabel,
+  targetLabel,
+  deliverySummary,
+  deliveryToneClasses,
+} from '../utils/transfer';
 import {
   ArrowUpRight,
   ArrowDownLeft,
+  ArrowRight,
   RotateCw,
   ExternalLink,
   Trash2,
   Radio,
   Smartphone,
+  CheckCheck,
+  Clock,
 } from 'lucide-react';
 
 interface Props {
@@ -26,6 +37,8 @@ export const TransferCard: React.FC<Props> = ({
   onSelect,
   onDelete,
 }) => {
+  const { deviceId } = useDevice();
+
   const percent = transfer.file_size > 0
     ? Math.min(100, Math.round((transfer.transferred_bytes / transfer.file_size) * 100))
     : 0;
@@ -38,7 +51,11 @@ export const TransferCard: React.FC<Props> = ({
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
   };
 
-  const isBroadcast = !transfer.target_device_id || transfer.target_device_id === 'broadcast';
+  const isBroadcast = isBroadcastTransfer(transfer);
+  const isSender = transfer.sender_device_id
+    ? transfer.sender_device_id === deviceId
+    : transfer.direction === 'upload';
+  const delivery = transfer.status === 'completed' ? deliverySummary(transfer, deviceId) : null;
 
   return (
     <div
@@ -48,7 +65,7 @@ export const TransferCard: React.FC<Props> = ({
       <div className="flex items-start justify-between gap-4 mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-zinc-300 flex-shrink-0">
-            {transfer.direction === 'upload' ? (
+            {isSender ? (
               <ArrowUpRight className="w-5 h-5 text-agnos-vermilion" />
             ) : (
               <ArrowDownLeft className="w-5 h-5 text-cyan-400" />
@@ -60,16 +77,37 @@ export const TransferCard: React.FC<Props> = ({
                 {transfer.file_name}
               </h4>
               {isBroadcast ? (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-white/[0.05] text-zinc-400">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-white/[0.05] text-zinc-400">
                   <Radio className="w-2.5 h-2.5 text-agnos-vermilion" />
                   Broadcast
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-mono bg-agnos-vermilion/15 text-agnos-vermilion">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-agnos-vermilion/15 text-agnos-vermilion">
                   <Smartphone className="w-2.5 h-2.5" />
                   Direct
                 </span>
               )}
+              {delivery && (
+                <span
+                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-mono border ${deliveryToneClasses(delivery.tone)}`}
+                >
+                  {delivery.tone === 'delivered' ? (
+                    <CheckCheck className="w-2.5 h-2.5" />
+                  ) : (
+                    <Clock className="w-2.5 h-2.5" />
+                  )}
+                  {delivery.label}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-zinc-300 mt-1 flex-wrap">
+              <span className="truncate max-w-[160px]">
+                From <span className="font-medium text-white">{senderLabel(transfer, deviceId)}</span>
+              </span>
+              <ArrowRight className="w-3 h-3 text-zinc-500 flex-shrink-0" />
+              <span className="truncate max-w-[160px]">
+                To <span className="font-medium text-white">{targetLabel(transfer, deviceId)}</span>
+              </span>
             </div>
             <div className="flex items-center gap-2 text-xs text-zinc-400 font-mono mt-0.5">
               <span>{formatBytes(transfer.file_size)}</span>
@@ -84,7 +122,7 @@ export const TransferCard: React.FC<Props> = ({
         <div className="flex items-center gap-2 flex-shrink-0">
           <StatusBadge status={transfer.status} />
 
-          {transfer.status === 'interrupted' && onResume && (
+          {transfer.status === 'interrupted' && isSender && onResume && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -97,7 +135,7 @@ export const TransferCard: React.FC<Props> = ({
             </button>
           )}
 
-          {transfer.status === 'failed' && onRetry && (
+          {transfer.status === 'failed' && isSender && onRetry && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -117,7 +155,8 @@ export const TransferCard: React.FC<Props> = ({
                 onDelete(transfer.id);
               }}
               className="p-1.5 rounded-full text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
-              title="Delete transfer record"
+              title="Remove from your history"
+              aria-label={`Remove ${transfer.file_name} from your history`}
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -135,7 +174,14 @@ export const TransferCard: React.FC<Props> = ({
             {percent}%
           </span>
         </div>
-        <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+        <div
+          className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden"
+          role="progressbar"
+          aria-label={`Transfer progress for ${transfer.file_name}`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+        >
           <div
             className={`h-full rounded-full transition-all duration-300 ${
               transfer.status === 'completed'

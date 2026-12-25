@@ -9,38 +9,54 @@ import {
   Trash2,
   Radio,
   Smartphone,
-  AlertCircle,
+  ArrowRight,
+  CheckCheck,
+  Clock,
+  Loader2,
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { EmptyState, ErrorState, LoadingState, Notice, NoticeTone } from '../components/StateViews';
 import { api } from '../services/api';
 import { ReceivedFile } from '../types';
 import { useDevice } from '../context/DeviceContext';
 import { formatDateTime } from '../utils/date';
+import {
+  isBroadcastTransfer,
+  senderLabel,
+  targetLabel,
+  deliverySummary,
+  deliveryToneClasses,
+} from '../utils/transfer';
 
 export const ReceivedPage: React.FC = () => {
   const { deviceId } = useDevice();
   const [files, setFiles] = useState<ReceivedFile[]>([]);
   const [loading, setLoading] = useState(true);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ tone: NoticeTone; text: string } | null>(null);
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
     title: string;
     message: string;
+    confirmLabel: string;
     onConfirm: () => void;
   }>({
     isOpen: false,
     title: '',
     message: '',
+    confirmLabel: 'Remove',
     onConfirm: () => {},
   });
 
   const loadFiles = async () => {
     try {
-      const data = await api.getReceivedFiles(deviceId);
+      const data = await api.getReceivedFiles();
       setFiles(data);
-    } catch (err) {
-      console.error(err);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load your files from the host. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -50,20 +66,39 @@ export const ReceivedPage: React.FC = () => {
     loadFiles();
   }, [deviceId]);
 
-  const promptDeleteFile = (fileName: string) => {
+  const showMessage = (tone: NoticeTone, text: string) => {
+    setActionMessage({ tone, text });
+    setTimeout(() => setActionMessage(null), 4000);
+  };
+
+  const handleDownload = async (file: ReceivedFile) => {
+    const id = file.transfer_id || file.name;
+    setDownloadingId(id);
+    try {
+      await api.downloadFile(id, file.name);
+      // Downloading marks our copy delivered; refresh delivery badges.
+      loadFiles();
+    } catch (err: any) {
+      showMessage('error', `Download failed: ${err.message || 'unknown error'}`);
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const promptDeleteFile = (file: ReceivedFile) => {
+    const id = file.transfer_id || file.name;
     setConfirmState({
       isOpen: true,
-      title: 'Delete Received File',
-      message: `Are you sure you want to permanently delete "${fileName}" from the vault? This will also remove its corresponding records from transfer history.`,
+      title: 'Remove from your history',
+      message: `Remove "${file.name}" from your history? Other people on this transfer keep their own copy — this only removes yours.`,
+      confirmLabel: 'Remove',
       onConfirm: async () => {
         try {
-          await api.deleteReceivedFile(fileName);
-          setFiles((prev) => prev.filter((f) => f.name !== fileName));
-          setActionMessage(`Deleted "${fileName}" and synced transfer history`);
-          setTimeout(() => setActionMessage(null), 3000);
+          await api.deleteReceivedFile(id);
+          setFiles((prev) => prev.filter((f) => (f.transfer_id || f.name) !== id));
+          showMessage('success', `Removed "${file.name}" from your history.`);
         } catch (err: any) {
-          setActionMessage(`Failed to delete: ${err.message}`);
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('error', `Failed to remove: ${err.message || 'unknown error'}`);
         } finally {
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
         }
@@ -75,17 +110,17 @@ export const ReceivedPage: React.FC = () => {
     if (files.length === 0) return;
     setConfirmState({
       isOpen: true,
-      title: 'Clear Entire Vault',
-      message: 'Are you sure you want to delete all received files from the vault and clear their transfer records? This cannot be undone.',
+      title: 'Clear my files',
+      message:
+        'Remove all of these files from your history? This only clears your own list — other people on these transfers keep their copies. This cannot be undone.',
+      confirmLabel: 'Clear my files',
       onConfirm: async () => {
         try {
-          await api.clearAllReceivedFiles();
+          await api.clearMyReceivedFiles();
           setFiles([]);
-          setActionMessage('All vault files and transfer records cleared successfully');
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('success', 'Your file list has been cleared.');
         } catch (err: any) {
-          setActionMessage(`Failed to clear: ${err.message}`);
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('error', `Failed to clear: ${err.message || 'unknown error'}`);
         } finally {
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
         }
@@ -107,13 +142,14 @@ export const ReceivedPage: React.FC = () => {
         <div>
           <span className="agnos-badge mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-            ISOLATED STORAGE VAULT
+            YOUR FILES
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Received & Verified Files
+            Your Sent & Received Files
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Reconstructed files verified against authentic SHA-256 digests. Only files targeted to this device or broadcast to the network are displayed.
+            Only files you sent or received are shown here — nobody else's. Each file is
+            verified against its SHA-256 digest.
           </p>
         </div>
 
@@ -124,7 +160,7 @@ export const ReceivedPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-400 border border-rose-500/20 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Clear Vault
+              Clear My Files
             </button>
           )}
 
@@ -136,34 +172,45 @@ export const ReceivedPage: React.FC = () => {
             className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-zinc-300 border border-white/[0.08] transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh Vault
+            Refresh
           </button>
         </div>
       </div>
 
       {actionMessage && (
-        <div className="mb-6 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4" />
-          <span>{actionMessage}</span>
-        </div>
+        <Notice tone={actionMessage.tone} className="mb-6">
+          {actionMessage.text}
+        </Notice>
       )}
 
       {/* Files List */}
-      {files.length === 0 ? (
-        <div className="agnos-card p-12 text-center">
-          <FolderOpen className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
-          <h3 className="text-sm font-semibold text-white mb-1">No Received Files Yet</h3>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-            Files received over the TCP network addressed to your device or broadcast on Wi-Fi will appear here after complete AES-GCM verification.
-          </p>
-        </div>
+      {loading && files.length === 0 ? (
+        <LoadingState label="Loading your files…" />
+      ) : loadError && files.length === 0 ? (
+        <ErrorState
+          title="Your files are unavailable"
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            loadFiles();
+          }}
+        />
+      ) : files.length === 0 ? (
+        <EmptyState
+          icon={<FolderOpen className="w-6 h-6" />}
+          title="No files yet"
+          message="Files you send, files sent directly to you, and broadcasts you were online for will appear here once they complete and pass SHA-256 verification."
+        />
       ) : (
         <div className="space-y-3">
           {files.map((file) => {
-            const isBroadcast = !file.target_device_id || file.target_device_id === 'broadcast';
+            const isBroadcast = isBroadcastTransfer(file);
+            const delivery = deliverySummary(file, deviceId);
+            const id = file.transfer_id || file.name;
+            const isSender = file.sender_device_id === deviceId;
             return (
               <div
-                key={file.name}
+                key={id}
                 className="agnos-card agnos-card-hover p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
               >
                 <div className="flex items-center gap-3.5 min-w-0">
@@ -187,35 +234,77 @@ export const ReceivedPage: React.FC = () => {
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-agnos-vermilion/15 text-agnos-vermilion border border-agnos-vermilion/30">
                           <Smartphone className="w-2.5 h-2.5" />
-                          Direct to You
+                          Direct
+                        </span>
+                      )}
+                      {delivery && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border ${deliveryToneClasses(delivery.tone)}`}
+                        >
+                          {delivery.tone === 'delivered' ? (
+                            <CheckCheck className="w-2.5 h-2.5" />
+                          ) : (
+                            <Clock className="w-2.5 h-2.5" />
+                          )}
+                          {delivery.label}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-zinc-300 mt-1 flex-wrap">
+                      <span>
+                        From{' '}
+                        <span className="font-medium text-white">
+                          {senderLabel(file, deviceId)}
+                        </span>
+                      </span>
+                      <ArrowRight className="w-3 h-3 text-zinc-500" />
+                      <span>
+                        To{' '}
+                        <span className="font-medium text-white">
+                          {targetLabel(file, deviceId)}
+                        </span>
+                      </span>
+                      {isBroadcast && file.recipients && file.recipients.length > 0 && (
+                        <span className="text-zinc-500">
+                          ({file.recipients.map((r) => r.device_name).join(', ')})
                         </span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 text-xs font-mono text-zinc-400 mt-1 flex-wrap">
                       <span>{formatBytes(file.size)}</span>
                       <span>•</span>
-                      <span>Received: {formatDateTime(file.received_at)}</span>
+                      <span>
+                        {isSender ? 'Sent' : 'Received'}: {formatDateTime(file.received_at)}
+                      </span>
                       <span>•</span>
                       <span className="truncate max-w-[140px] text-zinc-500">
-                        {file.sha256_hash.slice(0, 16)}...
+                        {file.sha256_hash ? `${file.sha256_hash.slice(0, 16)}...` : ''}
                       </span>
                     </div>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 flex-shrink-0 self-end sm:self-auto">
-                  <a
-                    href={api.getFileDownloadUrl(file.name)}
-                    download={file.name}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.1] transition-all hover:scale-[1.02]"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Download File
-                  </a>
                   <button
-                    onClick={() => promptDeleteFile(file.name)}
+                    type="button"
+                    aria-label={`Download ${file.name}`}
+                    onClick={() => handleDownload(file)}
+                    disabled={downloadingId === id}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.1] transition-all hover:scale-[1.02] disabled:opacity-50 cursor-pointer"
+                  >
+                    {downloadingId === id ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    Download File
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => promptDeleteFile(file)}
                     className="p-2 rounded-full text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10 border border-transparent hover:border-rose-500/20 transition-colors cursor-pointer"
-                    title="Delete this file"
+                    title="Remove from your history"
+                    aria-label={`Remove ${file.name} from your history`}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -226,21 +315,23 @@ export const ReceivedPage: React.FC = () => {
         </div>
       )}
 
-      {/* Security Note on Path Traversal */}
+      {/* Privacy note */}
       <div className="mt-8 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] flex items-start gap-3 text-xs text-zinc-400">
         <Lock className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
         <div>
-          <strong className="text-white block mb-0.5">Strict Path Traversal Protection Active:</strong>
-          File requests are sanitised through absolute path canonicalization and restricted solely to the designated <code className="text-zinc-200">data/received/</code> vault directory. Directory traversal attempts (e.g. <code className="text-zinc-400">../</code>) are detected and blocked.
+          <strong className="text-white block mb-0.5">Private by design:</strong>
+          Downloads require your pairing token and are only allowed for transfers you
+          sent or received. Removing a file here only removes it from your history —
+          other people on the transfer keep their own copy, and the stored file is
+          purged only when the last person removes it.
         </div>
       </div>
 
-      {/* Floating Confirm Modal for Deleting Files */}
       <ConfirmModal
         isOpen={confirmState.isOpen}
         title={confirmState.title}
         message={confirmState.message}
-        confirmLabel="Delete"
+        confirmLabel={confirmState.confirmLabel}
         cancelLabel="Cancel"
         isDestructive={true}
         onConfirm={confirmState.onConfirm}

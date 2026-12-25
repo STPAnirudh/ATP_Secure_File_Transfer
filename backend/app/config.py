@@ -30,6 +30,10 @@ def get_lan_ip() -> str:
 
 LOCAL_LAN_IP = get_lan_ip()
 
+# Display name for this host node (shown in discovery/health, mirroring
+# the Android host's device name). Override with ATP_DEVICE_NAME.
+HOST_DEVICE_NAME = os.getenv("ATP_DEVICE_NAME") or socket.gethostname() or "ATP Desktop Node"
+
 # Network settings - bind 0.0.0.0 so all LAN devices can connect
 HTTP_HOST = os.getenv("ATP_HTTP_HOST", "0.0.0.0")
 HTTP_PORT = int(os.getenv("ATP_HTTP_PORT", "8000"))

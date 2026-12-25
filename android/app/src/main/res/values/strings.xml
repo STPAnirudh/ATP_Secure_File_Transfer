@@ -1,18 +1,110 @@
 <resources>
-    <string name="app_name">ATP Transfer</string>
-    <string name="app_tagline">Agnos Transfer Protocol — Secure Resumable Network</string>
+    <string name="app_name">ATP Secure File Transfer</string>
+    <string name="app_tagline">File transfers on your local network</string>
 
     <!-- Navigation -->
     <string name="nav_home">Overview</string>
     <string name="nav_connect">Connect</string>
     <string name="nav_host">Host</string>
-    <string name="nav_transfers">Transfers</string>
-    <string name="nav_vault">Vault</string>
-    <string name="nav_settings">Settings</string>
+    <string name="nav_vault">Files</string>
+    <string name="nav_console">Console</string>
 
     <!-- Notification -->
     <string name="notification_channel_name">ATP Hosting Service</string>
-    <string name="notification_channel_desc">Keeps the ATP Transfer Engine running in the background.</string>
-    <string name="notification_server_running">ATP Server Active: TCP :9000 • HTTP :8000</string>
-    <string name="action_stop">Stop Server</string>
+    <string name="notification_channel_desc">Keeps ATP hosting running in the background.</string>
+    <string name="notification_server_running">ATP hosting active — HTTP :8000, TCP :9000</string>
+    <string name="action_stop">Stop hosting</string>
+    <string name="notification_pairing_title">Device wants to join your hosting session</string>
+    <string name="notification_pairing_channel_name">ATP Pairing Requests</string>
+    <string name="notification_pairing_channel_desc">Alerts when a device asks to join your hosting session.</string>
+
+    <!-- Extracted layout strings (Phase 3) -->
+    <string name="main_local_wi_fi_file_transfer">Local Wi-Fi file transfer</string>
+    <string name="main_send_files_directly_between_devices_on">Send files directly between devices on the same Wi-Fi — no cloud upload. File data travels over an encrypted TCP connection, and only devices the host approves can join.</string>
+    <string name="main_mode_a_connect_to_desktop">Mode A — Connect to Desktop</string>
+    <string name="main_scan_your_desktop_s_qr_code">Scan your desktop\'s QR code or enter its Wi-Fi address to open the ATP console and transfer files in-app. Only connect to a host you recognise, on a network you trust.</string>
+    <string name="main_scan_qr">Scan QR</string>
+    <string name="main_enter_ip">Enter IP</string>
+    <string name="main_mode_b_host_on_phone">Mode B — Host on Phone</string>
+    <string name="main_host_a_session_from_this_phone">Host a session from this phone and share its QR code so other devices on your Wi-Fi can request to join. Host only on a network you trust.</string>
+    <string name="main_open_hosting_console_qr">Open Hosting Console &amp; QR</string>
+    <string name="main_how_transfers_are_protected">HOW TRANSFERS ARE PROTECTED</string>
+    <string name="main_file_data_aes_256_gcm_encrypted">• File data: AES-256-GCM encrypted TCP chunks
+• Session keys: X25519 key exchange with HKDF-SHA256
+• Integrity: SHA-256 check when a transfer completes
+• Access: only host-approved devices can join
+• Resume: interrupted transfers continue from checkpoints</string>
+    <string name="main_scan_desktop_qr_code">Scan Desktop QR Code</string>
+    <string name="main_manual_server_address">Manual host address</string>
+    <string name="main_enter_the_ip_address_of_the">Enter the IP address of the ATP desktop host on your Wi-Fi network. The host will be asked to approve this phone before it can join.</string>
+    <string name="main_http_192_168_1_5_8000">http://192.168.1.5:8000</string>
+    <string name="main_connect_to_desktop">Connect to Desktop</string>
+    <string name="main_subnet_auto_discovery">Subnet Auto-Discovery</string>
+    <string name="main_search_wi_fi_subnet_for_atp">Search Wi-Fi subnet for ATP nodes</string>
+    <string name="main_scan_subnet">Scan Subnet</string>
+    <string name="main_tap_scan_subnet_to_discover_active">Tap \'Scan Subnet\' to discover active ATP desktop servers automatically.</string>
+    <string name="main_host_on_this_phone">Host on this phone</string>
+    <string name="main_server_offline">SERVER OFFLINE</string>
+    <string name="main_local_ip">Local IP</string>
+    <string name="main_web_wire">Web / Wire</string>
+    <string name="main_8000_9000">:8000 / :9000</string>
+    <string name="main_clients">Clients</string>
+    <string name="main_not_connected_to_wi_fi_connect">Not connected to Wi-Fi. Connect to Wi-Fi or enable your hotspot so other devices can reach this phone.</string>
+    <string name="main_host_only_on_wi_fi_you">Host only on Wi-Fi you trust: the web console uses plain HTTP on your local network, even though file data itself is encrypted in transit.</string>
+    <string name="main_this_device">This Device</string>
+    <string name="main_name_shown_to_other_devices_in">Name shown to other devices in the session</string>
+    <string name="main_device_name">Device name</string>
+    <string name="main_save">Save</string>
+    <string name="main_paired_devices">Paired Devices</string>
+    <string name="main_only_devices_you_approve_can_join">Only devices you approve can join, send or receive files</string>
+    <string name="main_waiting_for_approval">WAITING FOR APPROVAL</string>
+    <string name="main_no_devices_paired_yet_when_someone">No devices paired yet. When someone opens your hosting link, their request will appear here.</string>
+    <string name="main_scan_to_connect">Scan to connect</string>
+    <string name="main_open_in_a_browser_or_the">Open in a browser or the ATP app on the same Wi-Fi</string>
+    <string name="main_qr_code_for_this_phone_s">QR code for this phone\'s hosting address</string>
+    <string name="main_copy_url">Copy URL</string>
+    <string name="main_open_in_app">Open In App</string>
+    <string name="main_hosting_on_a_trusted_network">HOSTING ON A TRUSTED NETWORK</string>
+    <string name="main_file_data_is_encrypted_in_transit">File data is encrypted in transit, but the web console and pairing use plain HTTP on your local network, so host only on Wi-Fi you trust, approve only devices you recognise, and stop hosting when you are done. Hosting runs as a foreground service so transfers can continue with the screen off.</string>
+    <string name="main_back">Back</string>
+    <string name="main_refresh_console">Refresh console</string>
+    <string name="main_open_in_browser">Open in browser</string>
+    <string name="main_waiting_for_the_host_to_approve">Waiting for the host to approve this phone?</string>
+    <string name="main_cancel_request">Cancel request</string>
+    <string name="main_console_is_offline">Console is offline</string>
+    <string name="main_start_hosting_on_this_phone_or">Start hosting on this phone, or connect to a desktop node, to open the ATP console here.</string>
+    <string name="main_start_hosting">Start Hosting</string>
+    <string name="main_retry">Retry</string>
+    <string name="main_your_files">Your files</string>
+    <string name="main_refresh_file_list">Refresh file list</string>
+    <string name="main_no_files_yet">No files yet</string>
+    <string name="main_files_you_send_or_receive_will">Files you send or receive will appear here after their SHA-256 integrity check passes.</string>
+    <string name="scanner_close_scanner">Close scanner</string>
+    <string name="scanner_toggle_flashlight">Toggle flashlight</string>
+    <string name="scanner_align_qr_code_within_the_frame">Align QR Code within the frame</string>
+    <string name="scanner_scan_the_qr_code_shown_on">Scan the QR code shown by the ATP host on your Wi-Fi</string>
+    <string name="paired_revoke">Revoke</string>
+    <string name="pending_deny">Deny</string>
+    <string name="pending_approve">Approve</string>
+    <string name="vault_item_share_file">Share file</string>
+    <string name="vault_item_delete_file">Delete file</string>
+
+    <!-- Pairing cancel / dialogs / toasts (Phase 3) -->
+    <string name="cancel_pairing_title">Cancel pairing request?</string>
+    <string name="cancel_pairing_message">The host will no longer see this phone waiting for approval. You can request access again later.</string>
+    <string name="cancel_pairing_confirm">Cancel request</string>
+    <string name="cancel_pairing_done">Pairing request cancelled</string>
+    <string name="cancel_pairing_none">No pending pairing request on this phone</string>
+    <string name="cancel_pairing_failed">Could not cancel the request (%1$s). Check the host is reachable and try again.</string>
+    <string name="dialog_keep">Keep waiting</string>
+    <string name="deny_pairing_title">Deny %1$s?</string>
+    <string name="deny_pairing_message">They will not be able to join, send or receive files. They can ask again later.</string>
+    <string name="deny_pairing_confirm">Deny</string>
+    <string name="hosting_starting">Starting hosting…</string>
+    <string name="hosting_stopping">Stopping hosting</string>
+    <string name="vault_share_named">Share %1$s</string>
+    <string name="vault_delete_named">Delete %1$s</string>
+    <string name="vault_file_missing">That file is no longer in your files</string>
+    <string name="torch_on">Turn flashlight off</string>
+    <string name="torch_off">Turn flashlight on</string>
 </resources>

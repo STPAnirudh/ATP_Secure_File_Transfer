@@ -22,7 +22,7 @@
             android:layout_width="26dp"
             android:layout_height="26dp"
             android:src="@drawable/ic_atp_shield"
-            android:contentDescription="ATP Logo" />
+            android:contentDescription="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -34,7 +34,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="ATP SECURE"
+                android:text="@string/app_name"
                 android:textColor="@color/atp_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold"
@@ -44,7 +44,7 @@
                 android:id="@+id/txt_header_subtitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="AES-256-GCM • X25519"
+                android:text="@string/main_local_wi_fi_file_transfer"
                 android:textColor="@color/atp_text_muted"
                 android:textSize="10sp"
                 android:fontFamily="monospace" />
@@ -72,7 +72,7 @@
                 android:id="@+id/txt_top_ip"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="127.0.0.1"
+                tools:text="127.0.0.1"
                 android:textColor="@color/atp_text_secondary"
                 android:textSize="12sp"
                 android:fontFamily="monospace" />
@@ -113,7 +113,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Agnos Transfer Protocol"
+                        android:text="@string/app_name"
                         android:textColor="@color/atp_vermilion"
                         android:textSize="13sp"
                         android:textStyle="bold"
@@ -123,7 +123,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Zero-Trust Local File Transfers"
+                        android:text="@string/app_tagline"
                         android:textColor="@color/atp_text_primary"
                         android:textSize="19sp"
                         android:textStyle="bold" />
@@ -132,7 +132,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="High-throughput, end-to-end encrypted wire streaming directly between devices without cloud reliance."
+                        android:text="@string/main_send_files_directly_between_devices_on"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="13sp"
                         android:lineSpacingExtra="2dp" />
@@ -157,13 +157,13 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_nav_connect"
-                            android:contentDescription="Mode A Icon" />
+                            android:contentDescription="@null" />
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="8dp"
-                            android:text="Mode A — Connect to Desktop"
+                            android:text="@string/main_mode_a_connect_to_desktop"
                             android:textColor="@color/atp_text_primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -173,7 +173,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Scan your desktop's QR code or enter its Wi-Fi address to open the ATP dashboard and transfer files in-app."
+                        android:text="@string/main_scan_your_desktop_s_qr_code"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="13sp" />
 
@@ -186,11 +186,11 @@
                         <Button
                             android:id="@+id/btn_overview_scan"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="48dp"
                             android:layout_weight="1"
                             android:layout_marginEnd="6dp"
                             android:background="@drawable/bg_button_primary"
-                            android:text="Scan QR"
+                            android:text="@string/main_scan_qr"
                             android:textColor="@color/white"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -198,11 +198,11 @@
                         <Button
                             android:id="@+id/btn_overview_connect_tab"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="48dp"
                             android:layout_weight="1"
                             android:layout_marginStart="6dp"
                             android:background="@drawable/bg_button_secondary"
-                            android:text="Enter IP"
+                            android:text="@string/main_enter_ip"
                             android:textColor="@color/atp_text_primary"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -228,14 +228,14 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_nav_host"
-                            android:contentDescription="Mode B Icon" />
+                            android:contentDescription="@null" />
 
                         <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="8dp"
-                            android:text="Mode B — Host on Phone"
+                            android:text="@string/main_mode_b_host_on_phone"
                             android:textColor="@color/atp_text_primary"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -243,7 +243,7 @@
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switch_overview_host"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content" android:minHeight="48dp" />
                     </LinearLayout>
 
                     <TextView
@@ -251,17 +251,17 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Run an ATP server node directly on your phone with background service and live QR code sharing."
+                        android:text="@string/main_host_a_session_from_this_phone"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="13sp" />
 
                     <Button
                         android:id="@+id/btn_overview_host_manage"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="48dp"
                         android:layout_marginTop="12dp"
                         android:background="@drawable/bg_button_secondary"
-                        android:text="Open Hosting Console &amp; QR"
+                        android:text="@string/main_open_hosting_console_qr"
                         android:textColor="@color/atp_text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -279,7 +279,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="CRYPTOGRAPHIC SPECIFICATIONS"
+                        android:text="@string/main_how_transfers_are_protected"
                         android:textColor="@color/atp_emerald"
                         android:textSize="11sp"
                         android:textStyle="bold"
@@ -289,7 +289,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="• X25519 Elliptic-Curve Diffie-Hellman Key Exchange\n• HKDF-SHA256 Session Key Derivation with Salt\n• AES-256-GCM 128-bit Tag Authenticated Encryption\n• SHA-256 Digest Verification on File Completion\n• 64KB Sliding Stream Chunks with Atomic SQLite Checkpoints"
+                        android:text="@string/main_file_data_aes_256_gcm_encrypted"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="12sp"
                         android:lineSpacingExtra="4dp"
@@ -319,7 +319,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="54dp"
                     android:background="@drawable/bg_button_primary"
-                    android:text="Scan Desktop QR Code"
+                    android:text="@string/main_scan_desktop_qr_code"
                     android:textColor="@color/white"
                     android:textSize="15sp"
                     android:textStyle="bold"
@@ -340,7 +340,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Manual Server Address"
+                        android:text="@string/main_manual_server_address"
                         android:textColor="@color/atp_text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -349,7 +349,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Enter the IP address of the ATP desktop server on your Wi-Fi network."
+                        android:text="@string/main_enter_the_ip_address_of_the"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="12sp" />
 
@@ -360,7 +360,7 @@
                         android:layout_marginTop="12dp"
                         android:background="@drawable/bg_input"
                         android:paddingHorizontal="14dp"
-                        android:hint="http://192.168.1.5:8000"
+                        android:hint="@string/main_http_192_168_1_5_8000"
                         android:textColorHint="@color/atp_text_muted"
                         android:textColor="@color/atp_text_primary"
                         android:textSize="14sp"
@@ -371,10 +371,10 @@
                     <Button
                         android:id="@+id/btn_connect_manual"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
+                        android:layout_height="48dp"
                         android:layout_marginTop="12dp"
                         android:background="@drawable/bg_button_secondary"
-                        android:text="Connect to Desktop"
+                        android:text="@string/main_connect_to_desktop"
                         android:textColor="@color/atp_text_primary"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -404,7 +404,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Subnet Auto-Discovery"
+                                android:text="@string/main_subnet_auto_discovery"
                                 android:textColor="@color/atp_text_primary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
@@ -413,7 +413,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Search Wi-Fi subnet for ATP nodes"
+                                android:text="@string/main_search_wi_fi_subnet_for_atp"
                                 android:textColor="@color/atp_text_secondary"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -421,9 +421,9 @@
                         <Button
                             android:id="@+id/btn_discover_devices"
                             android:layout_width="wrap_content"
-                            android:layout_height="38dp"
+                            android:layout_height="48dp"
                             android:background="@drawable/bg_button_secondary"
-                            android:text="Scan Subnet"
+                            android:text="@string/main_scan_subnet"
                             android:textColor="@color/atp_text_primary"
                             android:textSize="12sp"
                             android:paddingHorizontal="14dp" />
@@ -443,7 +443,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
-                        android:text="Tap 'Scan Subnet' to discover active ATP desktop servers automatically."
+                        android:text="@string/main_tap_scan_subnet_to_discover_active"
                         android:textColor="@color/atp_text_muted"
                         android:textSize="12sp" />
 
@@ -496,7 +496,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Android Hosting Node"
+                                android:text="@string/main_host_on_this_phone"
                                 android:textColor="@color/atp_text_primary"
                                 android:textSize="17sp"
                                 android:textStyle="bold" />
@@ -506,7 +506,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="3dp"
-                                android:text="SERVER OFFLINE"
+                                android:text="@string/main_server_offline"
                                 android:textColor="@color/atp_rose"
                                 android:textSize="12sp"
                                 android:textStyle="bold" />
@@ -515,7 +515,7 @@
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/switch_service_hosting"
                             android:layout_width="wrap_content"
-                            android:layout_height="wrap_content" />
+                            android:layout_height="wrap_content" android:minHeight="48dp" />
                     </LinearLayout>
 
                     <View
@@ -539,7 +539,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Local IP"
+                                android:text="@string/main_local_ip"
                                 android:textColor="@color/atp_text_muted"
                                 android:textSize="11sp" />
 
@@ -548,7 +548,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="127.0.0.1"
+                                tools:text="127.0.0.1"
                                 android:textColor="@color/atp_text_primary"
                                 android:textSize="14sp"
                                 android:fontFamily="monospace"
@@ -564,7 +564,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Web / Wire"
+                                android:text="@string/main_web_wire"
                                 android:textColor="@color/atp_text_muted"
                                 android:textSize="11sp" />
 
@@ -572,7 +572,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text=":8000 / :9000"
+                                android:text="@string/main_8000_9000"
                                 android:textColor="@color/atp_text_primary"
                                 android:textSize="14sp"
                                 android:fontFamily="monospace"
@@ -588,7 +588,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Clients"
+                                android:text="@string/main_clients"
                                 android:textColor="@color/atp_text_muted"
                                 android:textSize="11sp" />
 
@@ -597,13 +597,158 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="0 Active"
+                                tools:text="0 Active"
                                 android:textColor="@color/atp_emerald"
                                 android:textSize="14sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
 
+                    <!-- Shown when the phone has no reachable LAN address -->
+                    <TextView
+                        android:id="@+id/txt_host_network_warning"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/main_not_connected_to_wi_fi_connect"
+                        android:textColor="@color/atp_amber"
+                        android:textSize="12sp"
+                        android:lineSpacingExtra="3dp"
+                        android:visibility="gone" />
+                    <TextView
+                        android:id="@+id/txt_host_trusted_wifi"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/main_host_only_on_wi_fi_you"
+                        android:textColor="@color/atp_text_secondary"
+                        android:textSize="12sp"
+                        android:lineSpacingExtra="3dp" />
+
+                </LinearLayout>
+
+                <!-- This Device (identity) Card -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_card"
+                    android:padding="18dp"
+                    android:layout_marginBottom="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/main_this_device"
+                        android:textColor="@color/atp_text_primary"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="@string/main_name_shown_to_other_devices_in"
+                        android:textColor="@color/atp_text_secondary"
+                        android:textSize="12sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:layout_marginTop="12dp">
+
+                        <EditText
+                            android:id="@+id/input_device_name"
+                            android:layout_width="0dp"
+                            android:layout_height="48dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="8dp"
+                            android:background="@drawable/bg_input"
+                            android:paddingHorizontal="14dp"
+                            android:hint="@string/main_device_name"
+                            android:textColorHint="@color/atp_text_muted"
+                            android:textColor="@color/atp_text_primary"
+                            android:textSize="14sp"
+                            android:inputType="textCapWords"
+                            android:maxLength="40"
+                            android:singleLine="true" />
+
+                        <Button
+                            android:id="@+id/btn_save_device_name"
+                            android:layout_width="wrap_content"
+                            android:layout_height="48dp"
+                            android:background="@drawable/bg_button_primary"
+                            android:text="@string/main_save"
+                            android:textColor="@color/white"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            android:paddingHorizontal="20dp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                                <!-- Pairing (host approval) Card -->
+                <LinearLayout
+                    android:id="@+id/card_pairing"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_card"
+                    android:padding="18dp"
+                    android:layout_marginBottom="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/main_paired_devices"
+                        android:textColor="@color/atp_text_primary"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:text="@string/main_only_devices_you_approve_can_join"
+                        android:textColor="@color/atp_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/txt_pairing_pending_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/main_waiting_for_approval"
+                        android:textColor="@color/atp_amber"
+                        android:textSize="11sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.08"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/container_pairing_pending"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical" />
+
+                    <TextView
+                        android:id="@+id/txt_pairing_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/main_no_devices_paired_yet_when_someone"
+                        android:textColor="@color/atp_text_muted"
+                        android:textSize="12sp"
+                        android:lineSpacingExtra="3dp" />
+
+                    <LinearLayout
+                        android:id="@+id/container_paired_devices"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical" />
                 </LinearLayout>
 
                 <!-- Dynamic QR Code Card (Visible when hosting is on) -->
@@ -621,7 +766,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Scan with Any Device to Connect"
+                        android:text="@string/main_scan_to_connect"
                         android:textColor="@color/atp_text_primary"
                         android:textSize="15sp"
                         android:textStyle="bold" />
@@ -630,7 +775,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Open on Chrome, Safari, or ATP app on Wi-Fi"
+                        android:text="@string/main_open_in_a_browser_or_the"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="12sp" />
 
@@ -645,7 +790,7 @@
                             android:id="@+id/img_host_qr"
                             android:layout_width="match_parent"
                             android:layout_height="match_parent"
-                            android:contentDescription="Hosting QR Code" />
+                            android:contentDescription="@string/main_qr_code_for_this_phone_s" />
                     </FrameLayout>
 
                     <TextView
@@ -653,7 +798,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="14dp"
-                        android:text="http://192.168.1.100:8000"
+                        tools:text="http://192.168.1.100:8000"
                         android:textColor="@color/atp_vermilion"
                         android:textSize="15sp"
                         android:fontFamily="monospace"
@@ -668,11 +813,11 @@
                         <Button
                             android:id="@+id/btn_copy_host_url"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="48dp"
                             android:layout_weight="1"
                             android:layout_marginEnd="6dp"
                             android:background="@drawable/bg_button_secondary"
-                            android:text="Copy URL"
+                            android:text="@string/main_copy_url"
                             android:textColor="@color/atp_text_primary"
                             android:textSize="13sp"
                             android:drawableStart="@drawable/ic_copy"
@@ -682,11 +827,11 @@
                         <Button
                             android:id="@+id/btn_open_local_console"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="48dp"
                             android:layout_weight="1"
                             android:layout_marginStart="6dp"
                             android:background="@drawable/bg_button_primary"
-                            android:text="Open In App"
+                            android:text="@string/main_open_in_app"
                             android:textColor="@color/white"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -705,7 +850,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="PERSISTENT FOREGROUND SERVICE"
+                        android:text="@string/main_hosting_on_a_trusted_network"
                         android:textColor="@color/atp_cyan"
                         android:textSize="11sp"
                         android:textStyle="bold"
@@ -715,7 +860,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:text="Hosting runs as an Android Foreground Service with continuous WakeLock and High-Performance WifiLock. File transfers will not stall when your screen turns off or when multitasking."
+                        android:text="@string/main_file_data_is_encrypted_in_transit"
                         android:textColor="@color/atp_text_secondary"
                         android:textSize="12sp"
                         android:lineSpacingExtra="3dp" />
@@ -735,7 +880,7 @@
             <!-- WebView Navigation Sub-Bar -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="56dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="10dp"
@@ -743,20 +888,20 @@
 
                 <ImageButton
                     android:id="@+id/btn_web_back"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_back"
-                    android:contentDescription="Back" />
+                    android:contentDescription="@string/main_back" />
 
                 <ImageButton
                     android:id="@+id/btn_web_refresh"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_marginStart="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_refresh"
-                    android:contentDescription="Refresh" />
+                    android:contentDescription="@string/main_refresh_console" />
 
                 <TextView
                     android:id="@+id/txt_web_current_url"
@@ -764,7 +909,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:layout_marginStart="8dp"
-                    android:text="http://127.0.0.1:8000"
+                    tools:text="http://127.0.0.1:8000"
                     android:textColor="@color/atp_text_secondary"
                     android:textSize="12sp"
                     android:fontFamily="monospace"
@@ -773,12 +918,45 @@
 
                 <ImageButton
                     android:id="@+id/btn_web_external"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_marginStart="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_open_in_browser"
-                    android:contentDescription="Open in Browser" />
+                    android:contentDescription="@string/main_open_in_browser" />
+            </LinearLayout>
+
+            <!-- Shown only when connected to another host: withdraw a
+                 pending pairing request without leaving the console. -->
+            <LinearLayout
+                android:id="@+id/layout_cancel_pairing_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp"
+                android:background="@color/atp_card"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/main_waiting_for_the_host_to_approve"
+                    android:textColor="@color/atp_text_secondary"
+                    android:textSize="12sp" />
+
+                <Button
+                    android:id="@+id/btn_cancel_pairing"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:background="@drawable/bg_button_secondary"
+                    android:text="@string/main_cancel_request"
+                    android:textColor="@color/atp_rose"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:paddingHorizontal="16dp" />
             </LinearLayout>
 
             <!-- Loading indicator -->
@@ -789,11 +967,71 @@
                 android:visibility="gone"
                 style="?android:attr/progressBarStyleHorizontal" />
 
-            <!-- Seamless In-App WebView -->
-            <WebView
-                android:id="@+id/web_view"
+            <!-- Console content: WebView plus a proper offline/empty state -->
+            <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <WebView
+                    android:id="@+id/web_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/console_empty_view"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:orientation="vertical"
+                    android:gravity="center"
+                    android:padding="32dp">
+
+                    <TextView
+                        android:id="@+id/txt_console_empty_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/main_console_is_offline"
+                        android:textColor="@color/atp_text_primary"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:gravity="center" />
+
+                    <TextView
+                        android:id="@+id/txt_console_empty_message"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/main_start_hosting_on_this_phone_or"
+                        android:textColor="@color/atp_text_secondary"
+                        android:textSize="13sp"
+                        android:gravity="center"
+                        android:lineSpacingExtra="4dp" />
+
+                    <Button
+                        android:id="@+id/btn_console_start_hosting"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="20dp"
+                        android:background="@drawable/bg_button_primary"
+                        android:text="@string/main_start_hosting"
+                        android:textColor="@color/white"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:paddingHorizontal="28dp" />
+
+                    <Button
+                        android:id="@+id/btn_console_retry"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_button_secondary"
+                        android:text="@string/main_retry"
+                        android:textColor="@color/atp_text_primary"
+                        android:textSize="14sp"
+                        android:paddingHorizontal="28dp" />
+                </LinearLayout>
+            </FrameLayout>
         </LinearLayout>
 
         <!-- ==================== TAB 5: VAULT (RECEIVED FILES) ==================== -->
@@ -816,18 +1054,18 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Received Files Vault"
+                    android:text="@string/main_your_files"
                     android:textColor="@color/atp_text_primary"
                     android:textSize="17sp"
                     android:textStyle="bold" />
 
                 <ImageButton
                     android:id="@+id/btn_vault_refresh"
-                    android:layout_width="38dp"
-                    android:layout_height="38dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_refresh"
-                    android:contentDescription="Refresh Vault" />
+                    android:contentDescription="@string/main_refresh_file_list" />
             </LinearLayout>
 
             <!-- Empty State View -->
@@ -846,13 +1084,13 @@
                     android:layout_width="48dp"
                     android:layout_height="48dp"
                     android:src="@drawable/ic_nav_vault"
-                    android:contentDescription="Empty Vault" />
+                    android:contentDescription="@null" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="No Received Files Yet"
+                    android:text="@string/main_no_files_yet"
                     android:textColor="@color/atp_text_primary"
                     android:textSize="15sp"
                     android:textStyle="bold" />
@@ -861,7 +1099,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Files transferred over ATP will be decrypted, verified by SHA-256, and stored securely here."
+                    android:text="@string/main_files_you_send_or_receive_will"
                     android:textColor="@color/atp_text_secondary"
                     android:textSize="12sp"
                     android:gravity="center" />
@@ -909,14 +1147,14 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_nav_overview"
-                android:contentDescription="Overview" />
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/label_nav_overview"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Overview"
+                android:text="@string/nav_home"
                 android:textColor="@color/atp_vermilion"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -937,14 +1175,14 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_nav_connect"
-                android:contentDescription="Connect" />
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/label_nav_connect"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Connect"
+                android:text="@string/nav_connect"
                 android:textColor="@color/atp_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -964,14 +1202,14 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_nav_host"
-                android:contentDescription="Host" />
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/label_nav_host"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Host"
+                android:text="@string/nav_host"
                 android:textColor="@color/atp_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -991,14 +1229,14 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_nav_console"
-                android:contentDescription="Console" />
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/label_nav_console"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Console"
+                android:text="@string/nav_console"
                 android:textColor="@color/atp_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -1018,14 +1256,14 @@
                 android:layout_width="22dp"
                 android:layout_height="22dp"
                 android:src="@drawable/ic_nav_vault"
-                android:contentDescription="Vault" />
+                android:contentDescription="@null" />
 
             <TextView
                 android:id="@+id/label_nav_vault"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="Vault"
+                android:text="@string/nav_vault"
                 android:textColor="@color/atp_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>

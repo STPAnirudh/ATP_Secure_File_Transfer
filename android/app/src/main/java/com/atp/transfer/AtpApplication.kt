@@ -13,6 +13,7 @@ class AtpApplication : Application() {
 
     companion object {
         const val CHANNEL_ID = "atp_hosting_channel"
+        const val PAIRING_CHANNEL_ID = "atp_pairing_channel"
         lateinit var instance: AtpApplication
             private set
 
@@ -51,6 +52,18 @@ class AtpApplication : Application() {
             val notificationManager: NotificationManager =
                 getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(channel)
+
+            // Pairing requests deserve a visible alert (unlike the
+            // low-importance ongoing hosting notification).
+            val pairingChannel = NotificationChannel(
+                PAIRING_CHANNEL_ID,
+                getString(R.string.notification_pairing_channel_name),
+                NotificationManager.IMPORTANCE_DEFAULT
+            ).apply {
+                description = getString(R.string.notification_pairing_channel_desc)
+                setShowBadge(true)
+            }
+            notificationManager.createNotificationChannel(pairingChannel)
         }
     }
 }

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  ListTree,
   ShieldCheck,
   AlertTriangle,
   Info,
@@ -8,19 +7,27 @@ import {
   RefreshCw,
   Terminal,
   Trash2,
-  AlertCircle,
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { EmptyState, ErrorState, LoadingState, Notice, NoticeTone } from '../components/StateViews';
 import { api } from '../services/api';
 import { ActivityLog } from '../types';
 import { formatDateTime } from '../utils/date';
+import { useDevice } from '../context/DeviceContext';
 
 export const ActivityPage: React.FC = () => {
+  const { isHostAdmin } = useDevice();
   const [activities, setActivities] = useState<ActivityLog[]>([]);
   const [filter, setFilter] = useState<string>('all');
   const [loading, setLoading] = useState(true);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ tone: NoticeTone; text: string } | null>(null);
+
+  const showMessage = (tone: NoticeTone, text: string) => {
+    setActionMessage({ tone, text });
+    setTimeout(() => setActionMessage(null), 4000);
+  };
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
     title: string;
@@ -37,8 +44,9 @@ export const ActivityPage: React.FC = () => {
     try {
       const data = await api.getActivity(100);
       setActivities(data);
-    } catch (err) {
-      console.error(err);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load activity from the host. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -55,16 +63,14 @@ export const ActivityPage: React.FC = () => {
     setConfirmState({
       isOpen: true,
       title: 'Clear Activity Logs',
-      message: 'Are you sure you want to clear all network activity audit logs? This cannot be undone.',
+      message: 'Are you sure you want to clear the activity audit logs on the host? This cannot be undone.',
       onConfirm: async () => {
         try {
           await api.clearActivity();
           setActivities([]);
-          setActionMessage('All activity logs cleared');
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('success', 'Activity logs cleared.');
         } catch (err: any) {
-          setActionMessage(`Clear failed: ${err.message}`);
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('error', `Clear failed: ${err.message || 'unknown error'}`);
         } finally {
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
         }
@@ -116,18 +122,18 @@ export const ActivityPage: React.FC = () => {
         <div>
           <span className="agnos-badge mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-            IMMUTABLE EVENT AUDIT
+            YOUR ACTIVITY
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Network Activity & Audit Trail
+            Activity
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Persisted operational log of socket events, cryptographic handshakes, and checkpoint saves.
+            Events for your own transfers{isHostAdmin ? ' plus pairing and host events' : ''}. Other devices' activity stays private to them.
           </p>
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          {activities.length > 0 && (
+          {isHostAdmin && activities.length > 0 && (
             <button
               onClick={promptClearLogs}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-400 border border-rose-500/20 transition-colors cursor-pointer"
@@ -151,10 +157,9 @@ export const ActivityPage: React.FC = () => {
       </div>
 
       {actionMessage && (
-        <div className="mb-6 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4" />
-          <span>{actionMessage}</span>
-        </div>
+        <Notice tone={actionMessage.tone} className="mb-6">
+          {actionMessage.text}
+        </Notice>
       )}
 
       {/* Filter Tabs */}
@@ -168,6 +173,8 @@ export const ActivityPage: React.FC = () => {
         ].map((tab) => (
           <button
             key={tab.id}
+            type="button"
+            aria-pressed={filter === tab.id}
             onClick={() => setFilter(tab.id)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
               filter === tab.id
@@ -181,14 +188,27 @@ export const ActivityPage: React.FC = () => {
       </div>
 
       {/* Table */}
-      {filtered.length === 0 ? (
-        <div className="agnos-card p-12 text-center">
-          <Terminal className="w-8 h-8 text-zinc-500 mx-auto mb-3" />
-          <h3 className="text-sm font-semibold text-white mb-1">No Activity Logged</h3>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-            Operational events will be recorded automatically as transfers occur.
-          </p>
-        </div>
+      {loading && activities.length === 0 ? (
+        <LoadingState label="Loading activity…" />
+      ) : loadError && activities.length === 0 ? (
+        <ErrorState
+          title="Activity unavailable"
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            loadActivity();
+          }}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon={<Terminal className="w-6 h-6" />}
+          title={activities.length === 0 ? 'No activity yet' : 'Nothing matches this filter'}
+          message={
+            activities.length === 0
+              ? `Events for transfers you sent or received${isHostAdmin ? ', plus pairing and host events,' : ''} will appear here. Other people's activity is not shown.`
+              : 'Try a different filter to see other events.'
+          }
+        />
       ) : (
         <div className="agnos-card overflow-hidden">
           <div className="overflow-x-auto">

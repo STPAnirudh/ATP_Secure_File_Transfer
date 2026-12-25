@@ -46,6 +46,8 @@ def test_tampered_chunk_rejected_by_server(tamper_server):
     client = TcpTransferClient(host="127.0.0.1", port=TAMPER_PORT)
     client.connect()
     session_key = client.perform_handshake()
+    # Phase 2: handshake alone is not auth; authenticate host-local first
+    assert client.authenticate()["authenticated"] is True
 
     transfer_id = str(uuid.uuid4())
     filename = "tampered_payload.bin"

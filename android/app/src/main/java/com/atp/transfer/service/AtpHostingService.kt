@@ -14,8 +14,10 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.atp.transfer.AtpApplication
 import com.atp.transfer.R
+import com.atp.transfer.identity.DeviceIdentity
 import com.atp.transfer.server.AtpHttpServer
 import com.atp.transfer.server.AtpTcpServer
+import com.atp.transfer.settings.HostSettings
 import com.atp.transfer.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,7 @@ class AtpHostingService : Service() {
     companion object {
         private const val TAG = "AtpHostingService"
         const val NOTIFICATION_ID = 9001
+        const val PAIRING_NOTIFICATION_ID = 9002
 
         const val ACTION_START = "com.atp.transfer.action.START_HOSTING"
         const val ACTION_STOP = "com.atp.transfer.action.STOP_HOSTING"
@@ -39,11 +42,24 @@ class AtpHostingService : Service() {
         private val _isServerRunning = MutableStateFlow(false)
         val isServerRunning = _isServerRunning.asStateFlow()
 
-        private val _serverIp = MutableStateFlow("127.0.0.1")
+        /** Reachable LAN address, or null when not on Wi-Fi/hotspot/ethernet. */
+        private val _serverIp = MutableStateFlow<String?>(null)
         val serverIp = _serverIp.asStateFlow()
 
-        private val _activeConnections = MutableStateFlow(0)
-        val activeConnections = _activeConnections.asStateFlow()
+        /**
+         * Devices active in the session (heartbeat within 60s), including
+         * this phone itself. This is the count shown as "Clients".
+         */
+        private val _activeDevices = MutableStateFlow(0)
+        val activeDevices = _activeDevices.asStateFlow()
+
+        /** Live TCP transfer sessions right now — a different thing from active devices. */
+        private val _transferringNow = MutableStateFlow(0)
+        val transferringNow = _transferringNow.asStateFlow()
+
+        /** Devices waiting for host approval (pairing requests). */
+        private val _pendingPairing = MutableStateFlow(0)
+        val pendingPairing = _pendingPairing.asStateFlow()
 
         fun startService(context: Context) {
             val intent = Intent(context, AtpHostingService::class.java).apply {
@@ -99,7 +115,7 @@ class AtpHostingService : Service() {
 
         try {
             // 1. Enter foreground immediately with persistent notification
-            val notification = buildNotification(AtpHttpServer.getLocalIpAddress(), 0)
+            val notification = buildNotification(AtpHttpServer.getLocalIpAddress(), 0, 0)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
                     NOTIFICATION_ID,
@@ -135,8 +151,16 @@ class AtpHostingService : Service() {
             val baseDir = getExternalFilesDir(null) ?: filesDir
             val atpStorageDir = File(baseDir, "atp").apply { if (!exists()) mkdirs() }
 
+            // Seed/refresh the host pairing row from this phone's
+            // identity so approvals and presence agree from the start.
+            AtpApplication.database.syncHostIdentity()
+
             // 5. Start ATP TCP Server (Port 9000)
-            tcpServer = AtpTcpServer(port = 9000, storageDir = atpStorageDir).apply {
+            tcpServer = AtpTcpServer(
+                port = 9000,
+                storageDir = atpStorageDir,
+                settingsProvider = { HostSettings.load(applicationContext) }
+            ).apply {
                 start()
             }
 
@@ -145,7 +169,10 @@ class AtpHostingService : Service() {
                 httpPort = 8000,
                 tcpPort = 9000,
                 context = applicationContext,
-                storageDir = atpStorageDir
+                storageDir = atpStorageDir,
+                tcpActiveConnectionsProvider = {
+                    tcpServer?.activeConnectionsCount ?: 0
+                }
             ).apply {
                 start()
             }
@@ -154,29 +181,88 @@ class AtpHostingService : Service() {
             _serverIp.value = ip
             _isServerRunning.value = true
 
-            // 7. Update notification with real IP
-            updateNotification(ip, 0)
+            // The hosting phone is a normal participant: register its own
+            // presence immediately so counts include it from the start.
+            registerSelfPresence(ip)
+            val initialActive = AtpApplication.database.getActiveDeviceCount()
+            _activeDevices.value = initialActive
 
-            // 8. Launch monitoring loop for connection tracking and notification updates
+            // 7. Update notification with real IP (or no-LAN warning)
+            updateNotification(ip, initialActive, 0)
+
+            // 8. Monitoring loop: self-presence heartbeat, active-device
+            // count, LAN address changes, notification updates.
             monitorJob = serviceScope.launch {
+                var lastNotifiedIp: String? = ip
+                var lastNotifiedActive = initialActive
+                var lastNotifiedTransferring = 0
+                var knownPendingIds: Set<String> =
+                    pendingPairingDeviceIds()
+                _pendingPairing.value = knownPendingIds.size
                 while (isActive && _isServerRunning.value) {
-                    val activeCount = tcpServer?.activeConnectionsCount ?: 0
-                    _activeConnections.value = activeCount
                     val currentIp = AtpHttpServer.getLocalIpAddress()
                     if (currentIp != _serverIp.value) {
                         _serverIp.value = currentIp
-                        updateNotification(currentIp, activeCount)
+                    }
+
+                    // Refresh own heartbeat (also picks up name changes).
+                    registerSelfPresence(currentIp)
+
+                    val activeCount = AtpApplication.database.getActiveDeviceCount()
+                    _activeDevices.value = activeCount
+                    val transferring = tcpServer?.activeConnectionsCount ?: 0
+                    _transferringNow.value = transferring
+
+                    // New pairing requests get their own alert so the
+                    // host can approve without watching the Host tab.
+                    val pendingIds = pendingPairingDeviceIds()
+                    _pendingPairing.value = pendingIds.size
+                    val newPending = pendingIds - knownPendingIds
+                    if (newPending.isNotEmpty()) {
+                        notifyPendingPairing(pendingIds.size)
+                    } else if (pendingIds.isEmpty() && knownPendingIds.isNotEmpty()) {
+                        cancelPairingNotification()
+                    }
+                    knownPendingIds = pendingIds
+
+                    if (currentIp != lastNotifiedIp ||
+                        activeCount != lastNotifiedActive ||
+                        transferring != lastNotifiedTransferring
+                    ) {
+                        lastNotifiedIp = currentIp
+                        lastNotifiedActive = activeCount
+                        lastNotifiedTransferring = transferring
+                        updateNotification(currentIp, activeCount, transferring)
                     }
                     delay(3000)
                 }
             }
 
-            Log.i(TAG, "ATP Hosting successfully active on http://$ip:8000 (TCP :9000)")
+            if (ip != null) {
+                Log.i(TAG, "ATP Hosting successfully active on http://$ip:8000 (TCP :9000)")
+            } else {
+                Log.w(TAG, "ATP Hosting started without a LAN address (not on Wi-Fi/hotspot); " +
+                    "servers are up locally and will become reachable when Wi-Fi connects")
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start hosting service: ${e.message}", e)
             stopHosting()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
+        }
+    }
+
+    private fun registerSelfPresence(ip: String?) {
+        try {
+            AtpApplication.database.syncHostIdentity()
+            AtpApplication.database.recordHeartbeat(
+                deviceId = DeviceIdentity.getDeviceId(applicationContext),
+                deviceName = DeviceIdentity.getDeviceName(applicationContext),
+                deviceType = "mobile",
+                clientIp = ip ?: "127.0.0.1"
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Error registering self presence: ${e.message}")
         }
     }
 
@@ -212,12 +298,84 @@ class AtpHostingService : Service() {
             Log.e(TAG, "Error releasing WifiLock: ${e.message}")
         }
 
+        // Leave presence immediately instead of lingering until expiry.
+        try {
+            AtpApplication.database.removeDevice(DeviceIdentity.getDeviceId(applicationContext))
+        } catch (e: Exception) {
+            Log.e(TAG, "Error removing self presence: ${e.message}")
+        }
+
         _isServerRunning.value = false
-        _activeConnections.value = 0
+        _activeDevices.value = 0
+        _transferringNow.value = 0
+        _pendingPairing.value = 0
+        cancelPairingNotification()
         Log.i(TAG, "ATP Hosting Service fully shut down")
     }
 
-    private fun buildNotification(ip: String, connections: Int): Notification {
+    private fun pendingPairingDeviceIds(): Set<String> = try {
+        AtpApplication.database.listPairedDevices()
+            .filter { it.status == "pending" }
+            .map { it.deviceId }
+            .toSet()
+    } catch (e: Exception) {
+        Log.e(TAG, "Error reading pairing requests: ${e.message}")
+        emptySet()
+    }
+
+    private fun notifyPendingPairing(pendingCount: Int) {
+        try {
+            val openIntent = Intent(this, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra("tab", "host")
+            }
+            val openPendingIntent = PendingIntent.getActivity(
+                this,
+                2,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        PendingIntent.FLAG_IMMUTABLE
+                    } else {
+                        0
+                    })
+            )
+            val notification = NotificationCompat.Builder(
+                this, AtpApplication.PAIRING_CHANNEL_ID
+            )
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(getString(R.string.notification_pairing_title))
+                .setContentText(
+                    if (pendingCount == 1) {
+                        "1 device is waiting for approval — tap to review"
+                    } else {
+                        "$pendingCount devices are waiting for approval — tap to review"
+                    }
+                )
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setCategory(NotificationCompat.CATEGORY_SOCIAL)
+                .setAutoCancel(true)
+                .setContentIntent(openPendingIntent)
+                .build()
+            val notificationManager =
+                getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            notificationManager.notify(PAIRING_NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error posting pairing notification: ${e.message}")
+        }
+    }
+
+    private fun cancelPairingNotification() {
+        try {
+            val notificationManager =
+                getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            notificationManager.cancel(PAIRING_NOTIFICATION_ID)
+        } catch (e: Exception) {
+            // ignore
+        }
+    }
+
+    private fun buildNotification(ip: String?, activeDevices: Int, transferringNow: Int): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("tab", "host")
@@ -239,13 +397,23 @@ class AtpHostingService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
         )
 
-        val contentText = "http://$ip:8000 • Active clients: $connections"
+        val addressText = if (ip != null) {
+            "http://$ip:8000"
+        } else {
+            "No Wi-Fi/LAN — connect to Wi-Fi or enable hotspot"
+        }
+        val contentText = "$addressText • Active devices: $activeDevices"
 
         return NotificationCompat.Builder(this, AtpApplication.CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(getString(R.string.notification_server_running))
             .setContentText(contentText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("Hosting ATP Node at http://$ip:8000\nEncrypted TCP Port: 9000\nActive clients: $connections"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                "Hosting ATP Node at $addressText\n" +
+                    "TCP transfer port: 9000\n" +
+                    "Active devices: $activeDevices" +
+                    if (transferringNow > 0) "\nTransferring now: $transferringNow" else ""
+            ))
             .setOngoing(true)
             .setContentIntent(openPendingIntent)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, getString(R.string.action_stop), stopPendingIntent)
@@ -254,9 +422,9 @@ class AtpHostingService : Service() {
             .build()
     }
 
-    private fun updateNotification(ip: String, connections: Int) {
+    private fun updateNotification(ip: String?, activeDevices: Int, transferringNow: Int) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
-        notificationManager.notify(NOTIFICATION_ID, buildNotification(ip, connections))
+        notificationManager.notify(NOTIFICATION_ID, buildNotification(ip, activeDevices, transferringNow))
     }
 
     override fun onDestroy() {

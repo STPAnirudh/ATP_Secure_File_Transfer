@@ -8,3 +8,9 @@
 .externalNativeBuild
 .cxx
 /app/build
+
+# Release signing (never commit)
+keystore.properties
+*.jks
+*.keystore
+.kotlin/

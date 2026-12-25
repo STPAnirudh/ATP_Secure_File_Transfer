@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -17,7 +18,7 @@
             android:layout_width="36dp"
             android:layout_height="36dp"
             android:src="@drawable/ic_nav_vault"
-            android:contentDescription="File Icon" />
+            android:contentDescription="@null" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -30,7 +31,7 @@
                 android:id="@+id/txt_file_name"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="filename.zip"
+                tools:text="filename.zip"
                 android:textColor="@color/atp_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold"
@@ -38,30 +39,41 @@
                 android:singleLine="true" />
 
             <TextView
+                android:id="@+id/txt_file_parties"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                tools:text="From Host • To You"
+                android:textColor="@color/atp_cyan"
+                android:textSize="12sp"
+                android:ellipsize="end"
+                android:singleLine="true" />
+
+            <TextView
                 android:id="@+id/txt_file_meta"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:text="14.2 MB • Nov 8, 2026"
+                tools:text="14.2 MB • Nov 8, 2026"
                 android:textColor="@color/atp_text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
 
         <ImageButton
             android:id="@+id/btn_share"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_share"
-            android:contentDescription="Share" />
+            android:contentDescription="@string/vault_item_share_file" />
 
         <ImageButton
             android:id="@+id/btn_delete"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_delete"
-            android:contentDescription="Delete" />
+            android:contentDescription="@string/vault_item_delete_file" />
     </LinearLayout>
 
     <!-- SHA-256 Integrity Verification badge -->
@@ -85,7 +97,7 @@
             android:id="@+id/txt_sha256"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="SHA-256 Verified: 4a8f9c...1e32"
+            tools:text="SHA-256 Verified: 4a8f9c...1e32"
             android:textColor="@color/atp_emerald"
             android:textSize="11sp"
             android:fontFamily="monospace" />

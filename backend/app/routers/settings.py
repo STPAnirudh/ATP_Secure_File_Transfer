@@ -1,20 +1,24 @@
-from fastapi import APIRouter
-from pydantic import BaseModel
 from typing import Optional
+
+from fastapi import APIRouter, Request
+from pydantic import BaseModel
+
+from backend.app.auth import require_host_admin, require_identity
 from backend.app.config import (
-    TCP_PORT,
-    HTTP_PORT,
-    DEFAULT_CHUNK_SIZE,
-    MAX_CONCURRENT_CLIENTS,
-    SOCKET_TIMEOUT,
     CIPHER_ALGORITHM,
-    KEY_EXCHANGE_ALGO,
-    UPLOADS_DIR,
-    RECEIVED_DIR,
     DB_PATH,
+    DEFAULT_CHUNK_SIZE,
+    HTTP_PORT,
+    KEY_EXCHANGE_ALGO,
+    MAX_CONCURRENT_CLIENTS,
+    RECEIVED_DIR,
+    SOCKET_TIMEOUT,
+    TCP_PORT,
+    UPLOADS_DIR,
 )
 
 router = APIRouter(prefix="/settings", tags=["settings"])
+
 
 class SettingsUpdate(BaseModel):
     tcp_port: Optional[int] = None
@@ -23,6 +27,7 @@ class SettingsUpdate(BaseModel):
     max_clients: Optional[int] = None
     socket_timeout: Optional[int] = None
     received_dir: Optional[str] = None
+
 
 # In-memory runtime override settings
 _runtime_settings = {
@@ -35,15 +40,20 @@ _runtime_settings = {
     "key_exchange": KEY_EXCHANGE_ALGO,
     "uploads_dir": str(UPLOADS_DIR),
     "received_dir": str(RECEIVED_DIR),
-    "db_path": str(DB_PATH)
+    "db_path": str(DB_PATH),
 }
 
+
 @router.get("")
-def get_settings():
+def get_settings(request: Request):
+    require_identity(request)
     return _runtime_settings
 
+
 @router.post("")
-def update_settings(update: SettingsUpdate):
+def update_settings(update: SettingsUpdate, request: Request):
+    """Server settings are host-admin only."""
+    require_host_admin(request)
     if update.tcp_port is not None:
         _runtime_settings["tcp_port"] = update.tcp_port
     if update.http_port is not None:

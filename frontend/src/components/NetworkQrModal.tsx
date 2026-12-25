@@ -13,6 +13,7 @@ export const NetworkQrModal: React.FC<NetworkQrModalProps> = ({ isOpen, onClose 
   const [networkInfo, setNetworkInfo] = useState<NetworkInfo | null>(null);
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [loading, setLoading] = useState(true);
 
   const fetchNetwork = async () => {
@@ -72,19 +73,20 @@ export const NetworkQrModal: React.FC<NetworkQrModalProps> = ({ isOpen, onClose 
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      setCopyFailed(true);
+      setTimeout(() => setCopyFailed(false), 3000);
     }
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-[#141428] border border-white/[0.1] rounded-2xl p-6 shadow-2xl modal-box text-center">
+      <div role="dialog" aria-modal="true" aria-label="Connect another device" className="relative w-full max-w-md bg-[#141428] border border-white/[0.1] rounded-2xl p-6 shadow-2xl modal-box text-center">
         {/* Close Button */}
         <button
           onClick={onClose}
           className="absolute top-4 right-4 p-2 text-zinc-400 hover:text-white rounded-lg hover:bg-white/[0.08] transition-colors cursor-pointer"
           title="Close"
+          aria-label="Close connect dialog"
         >
           <X className="w-4 h-4" />
         </button>
@@ -97,7 +99,7 @@ export const NetworkQrModal: React.FC<NetworkQrModalProps> = ({ isOpen, onClose 
           <h2 className="text-lg font-bold modal-heading tracking-tight">Connect Another Device</h2>
         </div>
         <p className="text-xs text-zinc-400 modal-subtext mb-6">
-          Scan the QR code to open the ATP dashboard on your mobile phone or laptop.
+          Scan the QR code to open ATP Secure File Transfer on your mobile phone or laptop.
         </p>
 
         {/* White QR Code Canvas Card */}
@@ -105,7 +107,7 @@ export const NetworkQrModal: React.FC<NetworkQrModalProps> = ({ isOpen, onClose 
           {qrDataUrl ? (
             <img
               src={qrDataUrl}
-              alt="Network access QR code"
+              alt={`QR code for the ATP Secure File Transfer address ${effectiveUrl}`}
               className="w-52 h-52 rounded-xl"
             />
           ) : (
@@ -132,6 +134,7 @@ export const NetworkQrModal: React.FC<NetworkQrModalProps> = ({ isOpen, onClose 
                 onClick={handleCopy}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white/[0.08] hover:bg-agnos-vermilion text-white transition-colors cursor-pointer"
                 title="Copy Address"
+              aria-label="Copy network address to clipboard"
               >
                 {copied ? (
                   <>
@@ -152,14 +155,21 @@ export const NetworkQrModal: React.FC<NetworkQrModalProps> = ({ isOpen, onClose 
                 rel="noreferrer"
                 className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-white/[0.08] transition-colors"
                 title="Open in new tab"
+              aria-label="Open network address in a new tab"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
               </a>
             </div>
           </div>
 
-          <p className="text-[11px] text-zinc-400 modal-subtext mt-3 max-w-xs leading-relaxed">
-            Ensure both devices are on the same Wi-Fi or Local Area Network (LAN). TCP Engine listens on port {networkInfo?.tcp_port || 9000}.
+          {copyFailed && (
+            <p role="alert" className="text-[11px] text-rose-400 mt-3 max-w-xs mx-auto leading-relaxed">
+              Copying is not available here — select the address above and copy it manually.
+            </p>
+          )}
+          <p className="text-[11px] text-zinc-400 modal-subtext mt-3 max-w-xs mx-auto leading-relaxed">
+            Both devices need to be on the same trusted Wi-Fi network. The host approves
+            each new device before it can send or receive files.
           </p>
         </div>
 

@@ -7,13 +7,13 @@ export const ProtocolVisualizer: React.FC = () => {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Binary className="w-4 h-4 text-agnos-vermilion" />
-          <h4 className="font-semibold text-white tracking-tight">ATP Framing & Byte Header Specification</h4>
+          <h4 className="font-semibold text-white tracking-tight">ATP chunk framing (TCP leg)</h4>
         </div>
         <span className="agnos-badge">Length-Prefixed TCP Stream</span>
       </div>
 
       <p className="text-zinc-400 mb-4 leading-relaxed">
-        Every message over the TCP socket is framed with a deterministic header enabling clean stream reconstruction, bounded buffering, and tamper rejection before decryption.
+        Each message on ATP's TCP connection carries this header, so the receiver can reassemble chunks, bound its buffering, and check the authentication tag before writing.
       </p>
 
       {/* Frame diagram */}
@@ -70,7 +70,7 @@ export const ProtocolVisualizer: React.FC = () => {
         </div>
         <div className="flex items-center gap-2 text-emerald-400 font-mono text-[11px]">
           <ShieldCheck className="w-3.5 h-3.5" />
-          <span>AEAD Tag Checked Prior to File Write</span>
+          <span>Tag checked before writing</span>
         </div>
       </div>
     </div>

@@ -3,29 +3,34 @@ import {
   Search,
   Filter,
   RefreshCw,
-  RotateCcw,
   CheckCircle2,
-  AlertTriangle,
-  XCircle,
   Clock,
-  ArrowUpRight,
-  ArrowDownLeft,
   X,
   Layers,
   ShieldCheck,
   Trash2,
   Radio,
   Smartphone,
-  AlertCircle,
+  Download,
+  Loader2,
+  CheckCheck,
 } from 'lucide-react';
 import { AppShell } from '../components/AppShell';
 import { TransferCard } from '../components/TransferCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { EmptyState, ErrorState, LoadingState, Notice, NoticeTone } from '../components/StateViews';
 import { api } from '../services/api';
 import { Transfer, TransferDetail } from '../types';
 import { useDevice } from '../context/DeviceContext';
 import { formatDateTime } from '../utils/date';
+import {
+  isBroadcastTransfer,
+  senderLabel,
+  targetLabel,
+  deliverySummary,
+  deliveryToneClasses,
+} from '../utils/transfer';
 
 export const TransfersPage: React.FC = () => {
   const { deviceId } = useDevice();
@@ -35,25 +40,38 @@ export const TransfersPage: React.FC = () => {
   const [selectedTransfer, setSelectedTransfer] = useState<TransferDetail | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ tone: NoticeTone; text: string } | null>(null);
+
+  const showMessage = (tone: NoticeTone, text: string) => {
+    setActionMessage({ tone, text });
+    setTimeout(() => setActionMessage(null), 4000);
+  };
+  const [downloading, setDownloading] = useState(false);
   const [confirmState, setConfirmState] = useState<{
     isOpen: boolean;
     title: string;
     message: string;
+    confirmLabel: string;
     onConfirm: () => void;
   }>({
     isOpen: false,
     title: '',
     message: '',
+    confirmLabel: 'Remove',
     onConfirm: () => {},
   });
 
   const loadTransfers = async () => {
     try {
-      const data = await api.getTransfers(statusFilter, deviceId);
+      const data = await api.getTransfers(statusFilter);
       setTransfers(data);
-    } catch (err) {
-      console.error(err);
+      setLoadError(null);
+    } catch {
+      setLoadError('Could not load your transfers from the host. Check your connection and try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -61,7 +79,7 @@ export const TransfersPage: React.FC = () => {
     loadTransfers();
     const interval = setInterval(loadTransfers, 3000);
     return () => clearInterval(interval);
-  }, [statusFilter, deviceId]);
+  }, [statusFilter]);
 
   const handleSelectTransfer = async (transfer: Transfer) => {
     setLoadingDetails(true);
@@ -70,6 +88,7 @@ export const TransfersPage: React.FC = () => {
       setSelectedTransfer(detail);
     } catch {
       setSelectedTransfer({ ...transfer, chunks: [] });
+      showMessage('error', 'Could not load full transfer details; showing what is already known.');
     } finally {
       setLoadingDetails(false);
     }
@@ -78,20 +97,20 @@ export const TransfersPage: React.FC = () => {
   const handleResume = async (id: string) => {
     try {
       await api.resumeTransfer(id);
+      showMessage('success', 'Transfer resumed.');
       loadTransfers();
     } catch (err: any) {
-      setActionMessage(`Resume failed: ${err.message}`);
-      setTimeout(() => setActionMessage(null), 3000);
+      showMessage('error', `Resume failed: ${err.message || 'unknown error'}`);
     }
   };
 
   const handleRetry = async (id: string) => {
     try {
       await api.retryTransfer(id);
+      showMessage('success', 'Transfer restarted.');
       loadTransfers();
     } catch (err: any) {
-      setActionMessage(`Retry failed: ${err.message}`);
-      setTimeout(() => setActionMessage(null), 3000);
+      showMessage('error', `Retry failed: ${err.message || 'unknown error'}`);
     }
   };
 
@@ -99,18 +118,17 @@ export const TransfersPage: React.FC = () => {
     const target = transfers.find((t) => t.id === id);
     setConfirmState({
       isOpen: true,
-      title: 'Delete Transfer Record',
-      message: `Are you sure you want to delete the transfer record for "${target?.file_name || id.slice(0, 8)}"? All associated chunk checkpoints will be removed from history.`,
+      title: 'Remove from your history',
+      confirmLabel: 'Remove',
+      message: `Remove "${target?.file_name || id.slice(0, 8)}" from your history? Other people on this transfer keep their own copy — this only removes yours.`,
       onConfirm: async () => {
         try {
           await api.deleteTransfer(id);
           setTransfers((prev) => prev.filter((t) => t.id !== id));
           if (selectedTransfer?.id === id) setSelectedTransfer(null);
-          setActionMessage('Transfer record deleted');
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('success', 'Removed from your history.');
         } catch (err: any) {
-          setActionMessage(`Delete failed: ${err.message}`);
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('error', `Remove failed: ${err.message || 'unknown error'}`);
         } finally {
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
         }
@@ -122,18 +140,17 @@ export const TransfersPage: React.FC = () => {
     if (transfers.length === 0) return;
     setConfirmState({
       isOpen: true,
-      title: 'Clear Transfer History',
-      message: 'Are you sure you want to clear all transfer records and chunk checkpoints from history? This cannot be undone.',
+      title: 'Clear my transfer history',
+      confirmLabel: 'Clear my history',
+      message: 'Remove all of these transfers from your history? This only clears your own list — other people on these transfers keep their copies. This cannot be undone.',
       onConfirm: async () => {
         try {
-          await api.clearAllTransfers();
+          await api.clearMyTransfers();
           setTransfers([]);
           setSelectedTransfer(null);
-          setActionMessage('All transfer records cleared');
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('success', 'Your transfer history has been cleared.');
         } catch (err: any) {
-          setActionMessage(`Failed to clear: ${err.message}`);
-          setTimeout(() => setActionMessage(null), 3000);
+          showMessage('error', `Failed to clear: ${err.message || 'unknown error'}`);
         } finally {
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
         }
@@ -142,10 +159,13 @@ export const TransfersPage: React.FC = () => {
   };
 
   const filteredTransfers = transfers.filter((t) => {
+    const query = search.toLowerCase();
     const matchesSearch =
-      t.file_name.toLowerCase().includes(search.toLowerCase()) ||
-      t.id.toLowerCase().includes(search.toLowerCase()) ||
-      t.sha256_hash?.toLowerCase().includes(search.toLowerCase());
+      t.file_name.toLowerCase().includes(query) ||
+      t.id.toLowerCase().includes(query) ||
+      t.sha256_hash?.toLowerCase().includes(query) ||
+      t.sender_name?.toLowerCase().includes(query) ||
+      t.target_name?.toLowerCase().includes(query);
 
     const matchesStatus =
       statusFilter === 'all' || t.status === statusFilter;
@@ -167,13 +187,13 @@ export const TransfersPage: React.FC = () => {
         <div>
           <span className="agnos-badge mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-            PERSISTENT METADATA LEDGER
+            YOUR TRANSFERS
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            Transfer History & Recovery
+            Transfer history
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Search, filter, and inspect verified chunk streams or resume interrupted transfers.
+            Only transfers you sent or received. Search, filter, inspect details, or resume an interrupted send.
           </p>
         </div>
 
@@ -184,7 +204,7 @@ export const TransfersPage: React.FC = () => {
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-rose-500/10 hover:bg-rose-500/20 text-xs font-medium text-rose-400 border border-rose-500/20 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Clear History
+              Clear My History
             </button>
           )}
 
@@ -202,10 +222,14 @@ export const TransfersPage: React.FC = () => {
       </div>
 
       {actionMessage && (
-        <div className="mb-6 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-400 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4" />
-          <span>{actionMessage}</span>
-        </div>
+        <Notice tone={actionMessage.tone} className="mb-6">
+          {actionMessage.text}
+        </Notice>
+      )}
+      {loadError && transfers.length > 0 && (
+        <Notice tone="error" className="mb-6">
+          {loadError} Showing the last known list.
+        </Notice>
       )}
 
       {/* Filter and Search Bar */}
@@ -213,10 +237,11 @@ export const TransfersPage: React.FC = () => {
         <div className="relative flex-1 max-w-md">
           <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
-            type="text"
+            type="search"
+            aria-label="Search your transfers by filename, person, ID or SHA-256"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by filename, ID or SHA-256..."
+            placeholder="Search by filename, person, ID or SHA-256..."
             className="w-full pl-10 pr-4 py-2 rounded-full bg-white/[0.03] border border-white/[0.08] text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-agnos-vermilion focus:ring-1 focus:ring-agnos-vermilion transition-all"
           />
         </div>
@@ -232,6 +257,8 @@ export const TransfersPage: React.FC = () => {
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={statusFilter === tab.id}
               onClick={() => setStatusFilter(tab.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${
                 statusFilter === tab.id
@@ -246,14 +273,27 @@ export const TransfersPage: React.FC = () => {
       </div>
 
       {/* Transfers Grid */}
-      {filteredTransfers.length === 0 ? (
-        <div className="agnos-card p-12 text-center">
-          <Layers className="w-10 h-10 text-zinc-500 mx-auto mb-3" />
-          <h3 className="text-sm font-semibold text-white mb-1">No Transfers Match Your Filter</h3>
-          <p className="text-xs text-zinc-400 max-w-sm mx-auto">
-            Try adjusting your search query, status filters, or start a new encrypted transfer.
-          </p>
-        </div>
+      {loading && transfers.length === 0 ? (
+        <LoadingState label="Loading your transfers…" />
+      ) : loadError && transfers.length === 0 ? (
+        <ErrorState
+          title="Transfers unavailable"
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            loadTransfers();
+          }}
+        />
+      ) : filteredTransfers.length === 0 ? (
+        <EmptyState
+          icon={<Layers className="w-6 h-6" />}
+          title={transfers.length === 0 ? 'No transfers yet' : 'No transfers match your filter'}
+          message={
+            transfers.length === 0
+              ? 'Files you send or receive will appear here.'
+              : 'Try adjusting your search or status filter.'
+          }
+        />
       ) : (
         <div className="space-y-3">
           {filteredTransfers.map((transfer) => (
@@ -272,8 +312,10 @@ export const TransfersPage: React.FC = () => {
       {/* Transfer Detail Inspection Modal */}
       {selectedTransfer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="relative w-full max-w-2xl bg-[#141428] text-white rounded-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto shadow-2xl border border-white/[0.1] modal-box">
+          <div role="dialog" aria-modal="true" aria-label={`Transfer details for ${selectedTransfer.file_name}`} className="relative w-full max-w-2xl bg-[#141428] text-white rounded-2xl p-6 sm:p-8 max-h-[90vh] overflow-y-auto shadow-2xl border border-white/[0.1] modal-box">
             <button
+              type="button"
+              aria-label="Close transfer details"
               onClick={() => setSelectedTransfer(null)}
               className="absolute top-5 right-5 p-1 rounded-full text-zinc-400 hover:text-white transition-colors cursor-pointer"
             >
@@ -314,16 +356,89 @@ export const TransfersPage: React.FC = () => {
                 <span className="modal-heading">{formatDateTime(selectedTransfer.created_at)}</span>
               </div>
               <div>
-                <span className="text-zinc-400 modal-subtext text-[11px] block">Target</span>
-                <span className="modal-heading">{selectedTransfer.target_device_id || 'broadcast'}</span>
+                <span className="text-zinc-400 modal-subtext text-[11px] block">From</span>
+                <span className="modal-heading">{senderLabel(selectedTransfer, deviceId)}</span>
+              </div>
+              <div>
+                <span className="text-zinc-400 modal-subtext text-[11px] block">To</span>
+                <span className="modal-heading flex items-center gap-1.5">
+                  {isBroadcastTransfer(selectedTransfer) ? (
+                    <>
+                      <Radio className="w-3.5 h-3.5 text-agnos-vermilion" /> Broadcast
+                    </>
+                  ) : (
+                    targetLabel(selectedTransfer, deviceId)
+                  )}
+                </span>
               </div>
             </div>
+
+            {/* Recipients & delivery */}
+            {selectedTransfer.recipients && selectedTransfer.recipients.length > 0 && (
+              <div className="mb-6">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-xs font-semibold modal-heading flex items-center gap-1.5">
+                    <Smartphone className="w-4 h-4 text-agnos-vermilion" />
+                    <span>
+                      {isBroadcastTransfer(selectedTransfer)
+                        ? 'Broadcast recipients (online at send time)'
+                        : 'Recipient'}
+                    </span>
+                  </div>
+                  {(() => {
+                    const delivery = deliverySummary(selectedTransfer, deviceId);
+                    return delivery ? (
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono border ${deliveryToneClasses(delivery.tone)}`}
+                      >
+                        {delivery.tone === 'delivered' ? (
+                          <CheckCheck className="w-2.5 h-2.5" />
+                        ) : (
+                          <Clock className="w-2.5 h-2.5" />
+                        )}
+                        {delivery.label}
+                      </span>
+                    ) : null;
+                  })()}
+                </div>
+                <div className="rounded-xl bg-black/30 border border-white/[0.04] divide-y divide-white/[0.04]">
+                  {selectedTransfer.recipients.map((recipient) => (
+                    <div
+                      key={recipient.device_id}
+                      className="flex items-center justify-between py-2 px-3 text-xs"
+                    >
+                      <span className="text-zinc-200">
+                        {recipient.device_name}
+                        {recipient.device_id === deviceId && (
+                          <span className="text-zinc-500"> (You)</span>
+                        )}
+                      </span>
+                      <span
+                        className={`font-mono text-[11px] ${
+                          recipient.status === 'delivered'
+                            ? 'text-emerald-400'
+                            : recipient.status === 'failed'
+                            ? 'text-rose-400'
+                            : 'text-amber-400'
+                        }`}
+                      >
+                        {recipient.status === 'delivered'
+                          ? `Delivered${recipient.delivered_at ? ` • ${formatDateTime(recipient.delivered_at)}` : ''}`
+                          : recipient.status === 'failed'
+                          ? 'Failed'
+                          : 'Pending download'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* SHA-256 Digest */}
             <div className="mb-6">
               <div className="text-xs font-semibold modal-heading mb-1 flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>End-to-End SHA-256 Checksum</span>
+                <span>SHA-256 checksum</span>
               </div>
               <div className="p-3 rounded-lg bg-black/50 border border-white/[0.06] font-mono text-xs text-emerald-400 break-all select-all">
                 {selectedTransfer.sha256_hash}
@@ -362,13 +477,38 @@ export const TransfersPage: React.FC = () => {
 
             {/* Modal Actions */}
             <div className="flex items-center justify-between pt-4 border-t border-white/[0.08] modal-divider">
-              <button
-                onClick={() => promptDeleteTransfer(selectedTransfer.id)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-colors cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete Record
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => promptDeleteTransfer(selectedTransfer.id)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Remove from My History
+                </button>
+                {selectedTransfer.status === 'completed' && (
+                  <button
+                    disabled={downloading}
+                    onClick={async () => {
+                      setDownloading(true);
+                      try {
+                        await api.downloadFile(selectedTransfer.id, selectedTransfer.file_name);
+                      } catch (err: any) {
+                        showMessage('error', `Download failed: ${err.message || 'unknown error'}`);
+                      } finally {
+                        setDownloading(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white bg-white/[0.08] hover:bg-white/[0.15] disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {downloading ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
+                    Download
+                  </button>
+                )}
+              </div>
 
               <button
                 onClick={() => setSelectedTransfer(null)}
@@ -386,7 +526,7 @@ export const TransfersPage: React.FC = () => {
         isOpen={confirmState.isOpen}
         title={confirmState.title}
         message={confirmState.message}
-        confirmLabel="Delete"
+        confirmLabel={confirmState.confirmLabel}
         cancelLabel="Cancel"
         isDestructive={true}
         onConfirm={confirmState.onConfirm}

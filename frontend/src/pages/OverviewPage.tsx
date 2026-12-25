@@ -4,17 +4,12 @@ import {
   Server,
   ArrowUpRight,
   CheckCircle2,
-  AlertTriangle,
   HardDrive,
   RefreshCw,
   UploadCloud,
-  FileCheck2,
-  Shield,
   Activity,
   ArrowRight,
   Smartphone,
-  Monitor,
-  Tablet,
   Edit3,
   Check,
   Wifi,
@@ -24,17 +19,25 @@ import { TransferCard } from '../components/TransferCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { NetworkQrCard } from '../components/NetworkQrCard';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { EmptyState, LoadingState, Notice, NoticeTone } from '../components/StateViews';
 import { api } from '../services/api';
 import { ServerHealth, Transfer, ActivityLog } from '../types';
 import { useDevice } from '../context/DeviceContext';
-import { formatDateTime, formatTime } from '../utils/date';
+import { formatTime } from '../utils/date';
 
 export const OverviewPage: React.FC = () => {
-  const { deviceId, deviceName, renameDevice, connectedDevices } = useDevice();
+  const { deviceId, deviceName, renameDevice, connectedDevices, isHostAdmin, pendingPairingCount } = useDevice();
   const [health, setHealth] = useState<ServerHealth | null>(null);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [activities, setActivities] = useState<ActivityLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [actionMessage, setActionMessage] = useState<{ tone: NoticeTone; text: string } | null>(null);
+
+  const showMessage = (tone: NoticeTone, text: string) => {
+    setActionMessage({ tone, text });
+    setTimeout(() => setActionMessage(null), 4000);
+  };
 
   const [editingName, setEditingName] = useState(false);
   const [customNameInput, setCustomNameInput] = useState(deviceName);
@@ -53,14 +56,22 @@ export const OverviewPage: React.FC = () => {
 
   const loadData = async () => {
     try {
-      const [h, t, a] = await Promise.all([
-        api.getHealth().catch(() => null),
-        api.getTransfers('all', deviceId).catch(() => []),
-        api.getActivity(6).catch(() => []),
+      const results = await Promise.allSettled([
+        api.getHealth(),
+        api.getTransfers('all'),
+        api.getActivity(6),
       ]);
-      setHealth(h);
-      setTransfers(t);
-      setActivities(a);
+      const [h, t, a] = results;
+      if (h.status === 'fulfilled') setHealth(h.value);
+      if (t.status === 'fulfilled') setTransfers(t.value);
+      if (a.status === 'fulfilled') setActivities(a.value);
+      // Only call it an error when nothing loaded; a partial failure
+      // keeps the last known data on screen.
+      setLoadError(
+        results.every((r) => r.status === 'rejected')
+          ? 'Could not reach the host. Check that ATP is running and this device is on the same Wi-Fi network, then try again.'
+          : null
+      );
     } finally {
       setLoading(false);
     }
@@ -86,18 +97,20 @@ export const OverviewPage: React.FC = () => {
   const handleResume = async (id: string) => {
     try {
       await api.resumeTransfer(id);
+      showMessage('success', 'Transfer resumed.');
       loadData();
     } catch (err: any) {
-      console.error(err);
+      showMessage('error', `Resume failed: ${err.message || 'unknown error'}`);
     }
   };
 
   const handleRetry = async (id: string) => {
     try {
       await api.retryTransfer(id);
+      showMessage('success', 'Transfer restarted.');
       loadData();
     } catch (err: any) {
-      console.error(err);
+      showMessage('error', `Retry failed: ${err.message || 'unknown error'}`);
     }
   };
 
@@ -105,14 +118,15 @@ export const OverviewPage: React.FC = () => {
     const target = transfers.find((t) => t.id === id);
     setConfirmState({
       isOpen: true,
-      title: 'Delete Transfer Record',
-      message: `Delete transfer record for "${target?.file_name || id.slice(0, 8)}"? This removes its chunk checkpoints from history.`,
+      title: 'Remove from your history',
+      message: `Remove "${target?.file_name || id.slice(0, 8)}" from your history? Other people on this transfer keep their own copy — this only removes yours.`,
       onConfirm: async () => {
         try {
           await api.deleteTransfer(id);
+          showMessage('success', 'Removed from your history.');
           loadData();
         } catch (err: any) {
-          console.error(err);
+          showMessage('error', `Remove failed: ${err.message || 'unknown error'}`);
         } finally {
           setConfirmState((prev) => ({ ...prev, isOpen: false }));
         }
@@ -132,10 +146,11 @@ export const OverviewPage: React.FC = () => {
   const completedTransfers = transfers.filter((t) => t.status === 'completed');
   const interruptedTransfers = transfers.filter((t) => t.status === 'interrupted');
 
-  const totalDevicesOnline = Math.max(
-    connectedDevices.length,
-    health?.active_devices_count || 1
-  );
+  // Active-device list is the single source of truth (heartbeat within
+  // 60s); health count is only a fallback before the list first loads.
+  const totalDevicesOnline = connectedDevices.length > 0
+    ? connectedDevices.length
+    : (health?.active_devices_count ?? 1);
 
   return (
     <AppShell>
@@ -144,13 +159,13 @@ export const OverviewPage: React.FC = () => {
         <div>
           <span className="agnos-badge mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-agnos-vermilion"></span>
-            LIVE NETWORK CONTROL PLANE
+            OVERVIEW
           </span>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            ATP Engine Dashboard
+            ATP Secure File Transfer
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 mt-1">
-            Real-time TCP socket engine status, authenticated session contexts, and active chunk streams.
+            Your transfers, devices online on this network, and recent activity.
           </p>
         </div>
 
@@ -175,15 +190,47 @@ export const OverviewPage: React.FC = () => {
         </div>
       </div>
 
+      {actionMessage && (
+        <Notice tone={actionMessage.tone} className="mb-6">
+          {actionMessage.text}
+        </Notice>
+      )}
+      {loadError && (
+        <Notice tone="error" className="mb-6">
+          {loadError}
+        </Notice>
+      )}
+
+      {/* Host: pending pairing requests */}
+      {isHostAdmin && pendingPairingCount > 0 && (
+        <Link
+          to="/app/settings"
+          className="mb-8 flex items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/15 transition-colors"
+        >
+          <span className="flex items-center gap-2.5 text-sm text-amber-300">
+            <Smartphone className="w-4 h-4 flex-shrink-0" />
+            <span>
+              <strong className="font-semibold">
+                {pendingPairingCount} device{pendingPairingCount === 1 ? '' : 's'}
+              </strong>{' '}
+              waiting for pairing approval
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-200 whitespace-nowrap">
+            Review <ArrowRight className="w-3.5 h-3.5" />
+          </span>
+        </Link>
+      )}
+
       {/* Metrics Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <div className="agnos-card p-5">
           <div className="flex items-center justify-between text-zinc-400 text-xs mb-3">
-            <span>TCP Socket Node</span>
+            <span>Host</span>
             <Server className="w-4 h-4 text-emerald-400" />
           </div>
           <div className="text-2xl font-bold text-white mb-1">
-            {health ? 'Port :9000 Online' : 'Connecting...'}
+            {health ? 'Online' : loading ? 'Connecting…' : 'Unreachable'}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-zinc-400 font-mono">
             <span className={`w-2 h-2 rounded-full ${health ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400'}`} />
@@ -217,7 +264,7 @@ export const OverviewPage: React.FC = () => {
             {completedTransfers.length}
           </div>
           <div className="text-xs text-zinc-400 font-mono">
-            100% SHA-256 match
+            SHA-256 checked
           </div>
         </div>
 
@@ -227,10 +274,13 @@ export const OverviewPage: React.FC = () => {
             <HardDrive className="w-4 h-4 text-cyan-400" />
           </div>
           <div className="text-2xl font-bold text-white mb-1">
-            {formatBytes(health?.total_bytes_transferred || 0)}
+            {formatBytes(
+              health?.total_bytes_transferred ??
+                completedTransfers.reduce((sum, t) => sum + t.file_size, 0)
+            )}
           </div>
           <div className="text-xs text-zinc-400 font-mono">
-            AES-256-GCM encrypted
+            Stored on the host
           </div>
         </div>
       </div>
@@ -253,22 +303,21 @@ export const OverviewPage: React.FC = () => {
             </Link>
           </div>
 
-          {activeTransfers.length === 0 && interruptedTransfers.length === 0 ? (
-            <div className="agnos-card p-10 text-center">
-              <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center mx-auto text-zinc-500 mb-3">
-                <UploadCloud className="w-6 h-6" />
-              </div>
-              <h3 className="text-sm font-semibold text-white mb-1">No Active Transfer Streams</h3>
-              <p className="text-xs text-zinc-400 max-w-sm mx-auto mb-4">
-                Transfers initiated through the web console or TCP socket client will appear here with live chunk progress.
-              </p>
+          {loading && transfers.length === 0 ? (
+            <LoadingState label="Loading your transfers…" />
+          ) : activeTransfers.length === 0 && interruptedTransfers.length === 0 ? (
+            <EmptyState
+              icon={<UploadCloud className="w-6 h-6" />}
+              title="No active transfers"
+              message="Transfers in progress, and interrupted ones you can resume, will appear here."
+            >
               <Link
                 to="/app/send"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.1] transition-all"
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white/[0.08] hover:bg-white/[0.15] text-white border border-white/[0.1] transition-all"
               >
-                Start Encrypted Transfer
+                Send a file
               </Link>
-            </div>
+            </EmptyState>
           ) : (
             <div className="space-y-3">
               {[...activeTransfers, ...interruptedTransfers].map((t) => (
@@ -287,12 +336,12 @@ export const OverviewPage: React.FC = () => {
           {completedTransfers.length > 0 && (
             <div className="pt-4">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="text-base font-semibold text-white tracking-tight">Recent Completed Transmissions</h2>
+                <h2 className="text-base font-semibold text-white tracking-tight">Recently completed</h2>
                 <Link
                   to="/app/received"
                   className="text-xs text-zinc-400 hover:text-white flex items-center gap-1"
                 >
-                  <span>Open Vault</span>
+                  <span>Your files</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
@@ -327,7 +376,7 @@ export const OverviewPage: React.FC = () => {
             {/* Rename device box */}
             <div className="p-3 rounded-xl bg-white/[0.02] border border-white/[0.06] mb-3">
               <div className="text-[10px] uppercase font-mono text-zinc-500 mb-1">
-                Your Device Identity
+                Your device name
               </div>
               {!editingName ? (
                 <div className="flex items-center justify-between">
@@ -347,12 +396,15 @@ export const OverviewPage: React.FC = () => {
                 <div className="flex items-center gap-1.5 mt-1">
                   <input
                     type="text"
+                    aria-label="Your device name"
                     value={customNameInput}
                     onChange={(e) => setCustomNameInput(e.target.value)}
                     className="flex-1 px-2 py-1 rounded bg-black/60 border border-agnos-vermilion text-xs text-white focus:outline-none"
                     autoFocus
                   />
                   <button
+                    type="button"
+                    aria-label="Save device name"
                     disabled={savingName}
                     onClick={handleSaveRename}
                     className="px-2 py-1 rounded bg-agnos-vermilion text-white text-xs font-semibold"
@@ -360,6 +412,8 @@ export const OverviewPage: React.FC = () => {
                     <Check className="w-3 h-3" />
                   </button>
                   <button
+                    type="button"
+                    aria-label="Cancel renaming"
                     onClick={() => setEditingName(false)}
                     className="px-1.5 py-1 text-xs text-zinc-400 hover:text-white"
                   >
@@ -377,7 +431,9 @@ export const OverviewPage: React.FC = () => {
                   className="flex items-center justify-between py-1 px-2 rounded bg-white/[0.02] text-zinc-400"
                 >
                   <span className="truncate max-w-[120px] text-zinc-300">
-                    {d.device_id === deviceId ? `${deviceName} (You)` : d.device_name}
+                    {d.device_id === deviceId
+                      ? `${deviceName} (You${d.is_host ? ' · Host' : ''})`
+                      : `${d.device_name}${d.is_host ? ' (Host)' : ''}`}
                   </span>
                   <span className="text-[10px] text-zinc-500">{d.client_ip}</span>
                 </div>
@@ -390,14 +446,18 @@ export const OverviewPage: React.FC = () => {
 
           {/* Activity Feed */}
           <div>
-            <h2 className="text-base font-semibold text-white tracking-tight">Recent Audit Activity</h2>
-            <p className="text-xs text-zinc-400">Cryptographic handshakes and transfer events</p>
+            <h2 className="text-base font-semibold text-white tracking-tight">Recent activity</h2>
+            <p className="text-xs text-zinc-400">Events for your transfers</p>
           </div>
 
           <div className="agnos-card p-5 space-y-4">
-            {activities.length === 0 ? (
+            {loading && activities.length === 0 ? (
+              <div role="status" className="text-center py-6 text-xs text-zinc-500">
+                Loading activity…
+              </div>
+            ) : activities.length === 0 ? (
               <div className="text-center py-6 text-xs text-zinc-500">
-                No recorded audit events yet.
+                No activity for your transfers yet.
               </div>
             ) : (
               <div className="space-y-3">
@@ -424,7 +484,7 @@ export const OverviewPage: React.FC = () => {
                 to="/app/activity"
                 className="text-xs text-zinc-400 hover:text-white flex items-center justify-between"
               >
-                <span>View Full Audit Log</span>
+                <span>View all activity</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -437,7 +497,7 @@ export const OverviewPage: React.FC = () => {
         isOpen={confirmState.isOpen}
         title={confirmState.title}
         message={confirmState.message}
-        confirmLabel="Delete"
+        confirmLabel="Remove"
         cancelLabel="Cancel"
         isDestructive={true}
         onConfirm={confirmState.onConfirm}

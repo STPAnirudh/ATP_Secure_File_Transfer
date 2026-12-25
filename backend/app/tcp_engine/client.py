@@ -17,13 +17,22 @@ class TcpTransferClient:
     and checkpoint-based resumption.
     """
 
-    def __init__(self, host: str = TCP_HOST, port: int = TCP_PORT):
+    def __init__(self, host: str = TCP_HOST, port: int = TCP_PORT,
+                 device_id: Optional[str] = None,
+                 token: Optional[str] = None):
         self.host = host
         self.port = port
+        # Pairing identity for AUTH_REQ. Defaults: ATP_DEVICE_ID /
+        # ATP_DEVICE_TOKEN env, else loopback host-local ("host", no token),
+        # which the server only accepts from 127.0.0.1/::1.
+        self.device_id = device_id or os.getenv("ATP_DEVICE_ID") or "host"
+        self.token = token if token is not None \
+            else os.getenv("ATP_DEVICE_TOKEN") or ""
         self.sock: Optional[socket.socket] = None
         self.session_key: Optional[bytes] = None
         self.client_salt: bytes = os.urandom(4)
         self.transfer_id: Optional[str] = None
+        self.identity: Optional[Dict[str, Any]] = None
 
     def connect(self):
         """Establishes TCP connection to the transfer server."""
@@ -76,16 +85,40 @@ class TcpTransferClient:
         )
         return self.session_key
 
-    def authenticate(self, username: str = "admin", password: str = "admin123") -> Dict[str, Any]:
-        """Sends AUTH_REQ and verifies server AUTH_RESP."""
+    def authenticate(self, device_id: Optional[str] = None,
+                     token: Optional[str] = None) -> Dict[str, Any]:
+        """Sends AUTH_REQ {device_id, token} and verifies server AUTH_RESP.
+
+        Handshake alone is not authentication. With no token this is the
+        loopback host-local identity; remote clients must present the
+        pairing token issued by the host. Legacy username/password auth
+        is rejected by the server.
+        """
         if not self.sock or not self.session_key:
             raise RuntimeError("Must perform handshake prior to authentication")
-        payload = {"username": username, "password": password}
+        payload = {
+            "device_id": device_id or self.device_id,
+            "token": self.token if token is None else token,
+        }
         self.sock.sendall(ProtocolEngine.pack_json(MsgType.AUTH_REQ, payload))
         msg_type, body = ProtocolEngine.read_message_sync(self.sock)
         if msg_type != MsgType.AUTH_RESP:
             raise ProtocolError(f"Expected AUTH_RESP, got {msg_type}")
-        return json.loads(body.decode("utf-8"))
+        result = json.loads(body.decode("utf-8"))
+        if result.get("authenticated"):
+            self.identity = result
+            if result.get("device_id"):
+                self.device_id = result["device_id"]
+        return result
+
+    def _authenticate_or_raise(self):
+        result = self.authenticate()
+        if not result.get("authenticated"):
+            self.close()
+            raise ProtocolError(
+                f"TCP authentication failed: {result.get('error', 'not paired')}"
+            )
+        return result
 
     def send_file(
         self,
@@ -93,18 +126,27 @@ class TcpTransferClient:
         transfer_id: Optional[str] = None,
         chunk_size: int = DEFAULT_CHUNK_SIZE,
         simulate_drop_after_chunks: Optional[int] = None,
-        on_progress: Optional[Callable[[int, int, float], None]] = None
+        on_progress: Optional[Callable[[int, int, float], None]] = None,
+        target_device_id: Optional[str] = None,
+        broadcast: bool = False,
+        filename: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Transmits a file to the TCP server in AES-256-GCM encrypted chunks.
         Supports resume and simulated drop.
+
+        Sender identity is the authenticated session (see __init__).
+        `target_device_id` addresses one approved device; `broadcast`
+        snapshots the active approved devices server-side. With neither,
+        the server defaults the recipient to the host device.
+        `filename` overrides the vault name (staged files may differ).
         """
         path = Path(filepath)
         if not path.exists():
             raise FileNotFoundError(f"File not found: {filepath}")
 
         file_size = path.stat().st_size
-        filename = path.name
+        filename = filename or path.name
         total_chunks = (file_size + chunk_size - 1) // chunk_size if file_size > 0 else 1
         sha256_hash = CryptographyEngine.compute_sha256_file(str(path))
 
@@ -112,9 +154,10 @@ class TcpTransferClient:
             transfer_id = str(uuid.uuid4())
         self.transfer_id = transfer_id
 
-        # 1. Connect and perform cryptographic handshake
+        # 1. Connect, handshake, authenticate (handshake alone is not auth)
         self.connect()
         self.perform_handshake()
+        self._authenticate_or_raise()
 
         # 2. Initiate transfer metadata
         init_data = {
@@ -124,10 +167,18 @@ class TcpTransferClient:
             "total_chunks": total_chunks,
             "sha256_hash": sha256_hash
         }
+        if broadcast:
+            init_data["broadcast"] = True
+        elif target_device_id:
+            init_data["target_device_id"] = target_device_id
         self.sock.sendall(ProtocolEngine.pack_json(MsgType.TRANSFER_INIT, init_data))
 
         # 3. Read ACK & Checkpoint Resume Offset
         msg_type, body = ProtocolEngine.read_message_sync(self.sock)
+        if msg_type == MsgType.ERROR:
+            err_info = json.loads(body.decode("utf-8"))
+            self.close()
+            raise ProtocolError(f"Server rejected transfer: {err_info.get('error')}")
         if msg_type != MsgType.TRANSFER_ACK:
             raise ProtocolError(f"Expected TRANSFER_ACK, got {msg_type}")
 
@@ -239,6 +290,7 @@ class TcpTransferClient:
 
         self.connect()
         self.perform_handshake()
+        self._authenticate_or_raise()
 
         # Send RESUME_REQ
         resume_req = {
@@ -253,7 +305,11 @@ class TcpTransferClient:
 
         resp_data = json.loads(body.decode("utf-8"))
         if not resp_data.get("can_resume"):
-            raise ProtocolError(f"Server declined resumption for transfer {transfer_id}")
+            self.close()
+            raise ProtocolError(
+                resp_data.get("error")
+                or f"Server declined resumption for transfer {transfer_id}"
+            )
 
         verified_offset = resp_data["verified_offset"]
         start_chunk = resp_data["completed_chunks"]
@@ -315,10 +371,11 @@ class TcpTransferClient:
 
     def download_file(
         self,
-        remote_filename: str,
+        remote_filename: Optional[str],
         output_filepath: str,
         resume_from_offset: int = 0,
-        on_progress: Optional[Callable[[int, int, float], None]] = None
+        on_progress: Optional[Callable[[int, int, float], None]] = None,
+        transfer_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Downloads a file from the server vault over an authenticated AES-256-GCM TCP stream.
@@ -329,12 +386,15 @@ class TcpTransferClient:
 
         self.connect()
         self.perform_handshake()
+        self._authenticate_or_raise()
 
-        # Send DOWNLOAD_INIT
+        # Send DOWNLOAD_INIT (party-only server-side; transfer_id preferred)
         req_data = {
             "filename": remote_filename,
             "client_offset": resume_from_offset
         }
+        if transfer_id:
+            req_data["transfer_id"] = transfer_id
         self.sock.sendall(ProtocolEngine.pack_json(MsgType.DOWNLOAD_INIT, req_data))
 
         msg_type, body = ProtocolEngine.read_message_sync(self.sock)
